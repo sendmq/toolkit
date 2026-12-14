@@ -17,17 +17,8 @@ For other languages, see the [Python SDK](https://github.com/lelianto/sendmq-pyt
 
 ## Contributing
 
-Use Node.js 22 or newer. Run the following checks from the repository root:
+Follow the [Toolkit testing guide](docs/testing.md) to run local checks and verify a real delivery from a Developer workspace.
 
-```sh
-npm --prefix sdk/typescript ci --ignore-scripts
-npm --prefix sdk/typescript test
-npm --prefix cli test
-npm --prefix mcp ci --ignore-scripts
-npm --prefix mcp test
-npm --prefix integrations/n8n test
-```
-
-Local tests use mocked requests or loopback fixtures and don't need a SendMQ account. Open issues and pull requests here for the packages listed above. See the [contribution guidelines](https://github.com/sendmq/.github/blob/main/CONTRIBUTING.md) and the [security policy](https://github.com/sendmq/.github/blob/main/SECURITY.md).
+Open issues and pull requests here for the packages listed above. See the [contribution guidelines](https://github.com/sendmq/.github/blob/main/CONTRIBUTING.md) and the [security policy](https://github.com/sendmq/.github/blob/main/SECURITY.md).
 
 Licensed under [MIT](LICENSE).
