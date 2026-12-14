@@ -6,8 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  packages:
-    runs-on: ubuntu-latest
+  platform:
+    name: Package tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -22,3 +27,13 @@ jobs:
       - run: npm --prefix mcp ci --ignore-scripts
       - run: npm --prefix mcp test
       - run: npm --prefix integrations/n8n test
+      - run: npm run test:packages
+  packages:
+    if: ${{ always() }}
+    needs: platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both platforms to pass
+        if: ${{ needs.platform.result != 'success' }}
+        run: exit 1

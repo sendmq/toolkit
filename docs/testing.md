@@ -11,9 +11,18 @@ npm --prefix cli test
 npm --prefix mcp ci --ignore-scripts
 npm --prefix mcp test
 npm --prefix integrations/n8n test
+npm run test:packages
 ```
 
-These are the checks that run on pull requests. The SDK and n8n tests mock requests, and the CLI and MCP tests use a loopback HTTP fixture. You can run them with no SendMQ account or API key.
+CI runs these checks on Linux and Windows with Node.js 22. The SDK and n8n tests mock requests, and the CLI and MCP tests use a loopback HTTP fixture. The packaging check builds each npm tarball, installs all four into a temporary project, and checks the SDK's runtime export and types, the CLI entry point, MCP startup diagnostics, and n8n's manifest entries. Installation can contact npm for dependencies. The checks require no SendMQ account or API key.
+
+## Prepare a package release
+
+1. Run the checks above from the release commit. Review user-facing changes against the affected package README and the [SendMQ API reference](https://sendmq.com/docs).
+2. Verify the package name and next version with `npm view <package> version`. For an MCP release, keep the versions in `mcp/package.json`, `mcp/package-lock.json`, and `mcp/server.json` aligned.
+3. Run `npm pack --dry-run` in the package directory. Review the file list for local configuration, credentials, and unrelated files. Build the candidate with `npm pack` and retain the resulting archive.
+4. Exercise the affected package with the hosted smoke test below. For an n8n release, install the candidate in a disposable self-hosted n8n instance and run both Enqueue Job and Get Job.
+5. Publish the reviewed tarball from the release commit using an account with package access. Install the exact released version from npm in a clean project and repeat the relevant smoke check before updating installation examples or announcing the release. For MCP, verify the corresponding version in the MCP Registry.
 
 ## Send one real job from your checkout
 

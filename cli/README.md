@@ -81,6 +81,7 @@ webhook_endpoints:
 - `sendmq validate` checks syntax, required env vars, and schema locally without network calls.
 - `sendmq diff` previews creates, updates, and unchanged resources without mutating your workspace.
 - `sendmq apply --dry-run` verifies execution without calling write APIs.
+- An explicit `id` binds an entry to an existing resource in the selected workspace. A missing or repeated ID stops planning before any writes. Omit the ID to match by URL (and preferably by expression for schedules) or create a resource when there is no match.
 - Pass `--prune` only when you explicitly want to cancel/delete remote resources not listed in `sendmq.yaml`.
 
 ## Common commands

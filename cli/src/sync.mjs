@@ -5,6 +5,22 @@ function arraysEqual(a = [], b = []) {
   return sa.every((v, i) => v === sb[i]);
 }
 
+function explicitBindings(desired, remote, resource) {
+  const bindings = new Map();
+  for (const { id } of desired) {
+    if (!id) continue;
+    if (bindings.has(id)) {
+      throw new Error(`Could not bind ${resource} ${id}: ID appears more than once in the configuration.`);
+    }
+    const match = remote.find((item) => item.id === id);
+    if (!match) {
+      throw new Error(`Could not bind ${resource} ${id}: ID is missing from the workspace resource list. Check the workspace and configuration.`);
+    }
+    bindings.set(id, match);
+  }
+  return bindings;
+}
+
 function toScheduleCreatePayload(desired) {
   const payload = {
     schedule_type: desired.schedule_type,
@@ -103,18 +119,20 @@ export async function planSync(config, client, { prune = false } = {}) {
   if (desiredSchedules.length > 0 || prune) {
     const res = await client.listSchedules();
     const remoteSchedules = (res?.schedules ?? []).filter((s) => s.status !== "canceled");
+    const bindings = explicitBindings(desiredSchedules, remoteSchedules, "schedule");
     const matchedRemoteIds = new Set();
+    const unbound = (item) => !bindings.has(item.id) && !matchedRemoteIds.has(item.id);
 
     for (const desired of desiredSchedules) {
       const label = desired.name || `${desired.expression} -> ${desired.url}`;
       let remote = null;
       if (desired.id) {
-        remote = remoteSchedules.find((r) => r.id === desired.id && !matchedRemoteIds.has(r.id));
+        remote = bindings.get(desired.id);
       } else {
         remote =
           remoteSchedules.find(
-            (r) => !matchedRemoteIds.has(r.id) && r.target_url === desired.url && r.expression === desired.expression,
-          ) ?? remoteSchedules.find((r) => !matchedRemoteIds.has(r.id) && r.target_url === desired.url);
+            (r) => unbound(r) && r.target_url === desired.url && r.expression === desired.expression,
+          ) ?? remoteSchedules.find((r) => unbound(r) && r.target_url === desired.url);
       }
 
       if (!remote) {
@@ -164,13 +182,14 @@ export async function planSync(config, client, { prune = false } = {}) {
   if (desiredEndpoints.length > 0 || prune) {
     const res = await client.listWebhookEndpoints();
     const remoteEndpoints = res?.endpoints ?? [];
+    const bindings = explicitBindings(desiredEndpoints, remoteEndpoints, "webhook endpoint");
     const matchedRemoteIds = new Set();
 
     for (const desired of desiredEndpoints) {
       const label = desired.name || desired.url;
       const remote = desired.id
-        ? remoteEndpoints.find((r) => r.id === desired.id && !matchedRemoteIds.has(r.id))
-        : remoteEndpoints.find((r) => !matchedRemoteIds.has(r.id) && r.url === desired.url);
+        ? bindings.get(desired.id)
+        : remoteEndpoints.find((r) => !bindings.has(r.id) && !matchedRemoteIds.has(r.id) && r.url === desired.url);
 
       if (!remote) {
         actions.push({

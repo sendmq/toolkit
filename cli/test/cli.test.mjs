@@ -91,6 +91,50 @@ test("sync reports immutable schedule fields that differ from the declaration", 
   await assert.rejects(planSync({ schedules: [{ ...declared, schedule_type: "one_time" }] }, client), /sch_fixture.*schedule_type/);
 });
 
+test("apply stops before writes when an explicit resource ID is missing or repeated", async (t) => {
+  const mock = await startMockServer();
+  t.after(() => mock.close());
+  const directory = mkdtempSync(join(tmpdir(), "sendmq-bindings-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "sendmq.json");
+  const schedule = {
+    id: "sch_missing", schedule_type: "cron", expression: "rate(1 hour)",
+    url: "https://receiver.example/jobs",
+  };
+  const endpoint = { id: "wep_missing", url: "https://receiver.example/webhooks" };
+  const existing = { ...endpoint, id: mock.state.endpoints[0].id };
+  for (const [config, id] of [
+    [{ schedules: [schedule] }, schedule.id],
+    [{ schedules: [{ ...schedule, id: undefined }], webhook_endpoints: [endpoint] }, endpoint.id],
+    [{ webhook_endpoints: [existing, existing] }, existing.id],
+  ]) {
+    writeFileSync(file, JSON.stringify({ version: 1, ...config }));
+    await assert.rejects(execFileAsync(process.execPath, [CLI_BIN, "apply", "-f", file, "--prune"], {
+      env: { ...process.env, SENDMQ_API_KEY: "smq_test", SENDMQ_API_URL: mock.baseURL },
+    }), new RegExp(`Could not bind.*${id}`));
+  }
+  assert.ok(mock.state.requests.length > 0);
+  assert.ok(mock.state.requests.every(({ method }) => method === "GET"));
+});
+
+test("implicit matching leaves explicitly bound resources available regardless of declaration order", async () => {
+  const url = "https://receiver.example/jobs";
+  const expression = "rate(1 hour)";
+  const schedule = { schedule_type: "cron", url, expression };
+  const plan = await planSync({
+    schedules: [schedule, { ...schedule, id: "sch_bound" }],
+    webhook_endpoints: [{ url }, { url, id: "wep_bound" }],
+  }, {
+    listSchedules: async () => ({ schedules: [
+      { id: "sch_bound", target_url: url, expression },
+      { id: "sch_other", target_url: url, expression },
+    ] }),
+    listWebhookEndpoints: async () => ({ endpoints: [{ id: "wep_bound", url }, { id: "wep_other", url }] }),
+  });
+  assert.deepEqual(plan.actions.map(({ id }) => id), ["sch_other", "sch_bound", "wep_other", "wep_bound"]);
+  assert.equal(plan.summary.unchanged, 4);
+});
+
 function startMockServer() {
   const state = {
     jobs: [],
