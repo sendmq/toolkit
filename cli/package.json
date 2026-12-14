@@ -1,0 +1,46 @@
+{
+  "name": "@sendmq/cli",
+  "version": "0.3.0",
+  "description": "Official CLI for SendMQ — manage HTTP jobs, webhooks, schedules, and declarative sendmq.yaml sync from your terminal, AI coding tools, or CI/CD",
+  "license": "MIT",
+  "homepage": "https://sendmq.com/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sendmq/toolkit.git",
+    "directory": "cli"
+  },
+  "keywords": [
+    "sendmq",
+    "cli",
+    "webhooks",
+    "job-queue",
+    "scheduling",
+    "gitops"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "bin": {
+    "sendmq": "bin/sendmq.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/cli.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "bugs": {
+    "url": "https://github.com/sendmq/toolkit/issues"
+  }
+}

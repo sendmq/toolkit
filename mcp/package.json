@@ -1,0 +1,44 @@
+{
+  "name": "@sendmq/mcp",
+  "version": "1.1.0",
+  "description": "Connect an MCP client to your SendMQ workspace over stdio",
+  "mcpName": "io.github.lelianto/sendmq-workspace",
+  "license": "MIT",
+  "homepage": "https://sendmq.com/docs/mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sendmq/toolkit.git",
+    "directory": "mcp"
+  },
+  "keywords": [
+    "sendmq",
+    "mcp",
+    "model-context-protocol",
+    "webhooks",
+    "scheduling"
+  ],
+  "engines": {
+    "node": ">=20.9"
+  },
+  "bin": {
+    "sendmq-mcp": "sendmq-mcp.mjs"
+  },
+  "files": [
+    "sendmq-mcp.mjs",
+    "server.json"
+  ],
+  "scripts": {
+    "test": "node --test sendmq-mcp.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "bugs": {
+    "url": "https://github.com/sendmq/toolkit/issues"
+  }
+}

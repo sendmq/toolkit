@@ -1,0 +1,24 @@
+name: Package checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - run: npm --prefix sdk/typescript ci --ignore-scripts
+      - run: npm --prefix sdk/typescript test
+      - run: npm --prefix cli test
+      - run: npm --prefix mcp ci --ignore-scripts
+      - run: npm --prefix mcp test
+      - run: npm --prefix integrations/n8n test

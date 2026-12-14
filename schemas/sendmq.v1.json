@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sendmq.com/schemas/sendmq.v1.json",
+  "title": "SendMQ Declarative Configuration (v1)",
+  "description": "Declarative configuration for SendMQ schedules and webhook endpoints. Synced via @sendmq/cli (sendmq diff / sendmq apply) or the sendmq/sync GitHub Action. String values may reference environment variables using ${ENV_VAR} syntax.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference URI for editor validation."
+    },
+    "version": {
+      "const": 1,
+      "description": "Schema version. Must be 1."
+    },
+    "api_url": {
+      "type": "string",
+      "description": "Optional SendMQ API base URL override (defaults to SENDMQ_API_URL or https://sendmq.com)."
+    },
+    "schedules": {
+      "type": "array",
+      "description": "Recurring cron/rate or one-time HTTP schedules managed declaratively.",
+      "items": {
+        "$ref": "#/$defs/ScheduleConfig"
+      }
+    },
+    "webhook_endpoints": {
+      "type": "array",
+      "description": "Outbound webhook endpoints managed declaratively.",
+      "items": {
+        "$ref": "#/$defs/WebhookEndpointConfig"
+      }
+    }
+  },
+  "$defs": {
+    "RetryPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Maximum delivery attempts including the initial try."
+        },
+        "initial_backoff_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "Initial retry delay in milliseconds."
+        },
+        "max_backoff_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "Maximum exponential backoff delay in milliseconds."
+        }
+      }
+    },
+    "ScheduleConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schedule_type", "expression", "url"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Optional existing SendMQ schedule ID to bind explicitly during diff/apply."
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable label used in diff/apply output (not sent to the SendMQ strict JSON API)."
+        },
+        "schedule_type": {
+          "type": "string",
+          "enum": ["cron", "one_time"],
+          "description": "Use 'cron' for EventBridge cron(...) or rate(...) expressions, or 'one_time' for RFC3339 / at(...) timestamps."
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Schedule expression, e.g. 'cron(0 9 * * ? *)', 'rate(15 minutes)', or RFC3339 timestamp."
+        },
+        "timezone": {
+          "type": "string",
+          "default": "UTC",
+          "description": "IANA timezone name, e.g. 'UTC' or 'Asia/Jakarta'."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Target HTTPS URL (supports ${ENV_VAR} interpolation)."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"],
+          "default": "POST",
+          "description": "HTTP method to send."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"],
+          "default": "active",
+          "description": "Use 'paused' to stage and test a schedule before activating."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Optional HTTP headers sent with each scheduled invocation."
+        },
+        "body": {
+          "description": "Optional JSON object/array/primitive or string payload."
+        },
+        "retry": {
+          "$ref": "#/$defs/RetryPolicy"
+        },
+        "max_lateness_seconds": {
+          "type": "integer",
+          "minimum": 60,
+          "description": "Optional maximum lateness window in seconds."
+        }
+      }
+    },
+    "WebhookEndpointConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Optional existing SendMQ webhook endpoint ID to bind explicitly during diff/apply."
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable label used in diff/apply output (not sent to the SendMQ strict JSON API)."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Destination HTTPS webhook URL (supports ${ENV_VAR} interpolation)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the endpoint receives live webhook deliveries."
+        },
+        "test_only": {
+          "type": "boolean",
+          "default": false,
+          "description": "Restricts the endpoint to explicit test deliveries."
+        },
+        "event_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Event types subscribed to by this endpoint ('*' wildcard supported)."
+        }
+      }
+    }
+  }
+}

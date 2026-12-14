@@ -1,0 +1,135 @@
+# SendMQ CLI
+
+`@sendmq/cli` manages background jobs, signed webhooks, and schedules from a terminal or CI workflow. Use `sendmq.yaml` to preview and apply workspace configuration.
+
+Requires **Node.js 20.9** or newer.
+
+## Install
+
+Run directly without installing:
+
+```bash
+npx @sendmq/cli --help
+```
+
+Or install globally:
+
+```bash
+npm install -g @sendmq/cli
+sendmq --help
+```
+
+## Quickstart
+
+Create a scoped workspace API key in the [SendMQ Console](https://sendmq.com/console) and set `SENDMQ_API_KEY` in your shell. Set any environment variables referenced in your configuration before running `validate`, `diff`, or `apply`.
+
+```bash
+npx @sendmq/cli init
+npx @sendmq/cli validate
+npx @sendmq/cli diff
+npx @sendmq/cli apply --dry-run
+```
+
+Review the plan, then run `npx @sendmq/cli apply` to make the changes. Use `--json` for machine-readable command output. Keep JSON output from declarative commands private when configuration contains secrets.
+
+## Configuration and scopes
+
+| Variable | Purpose |
+| --- | --- |
+| `SENDMQ_API_KEY` | Scoped workspace API key (or pass `--api-key`). |
+| `SENDMQ_API_URL` | Optional API base URL override (defaults to `https://sendmq.com`; use `http://localhost:8080` for local dev). |
+
+Grant only the scopes your workflow needs:
+
+| Command group | Required scopes |
+| --- | --- |
+| `jobs list`, `jobs get`, `jobs attempts` | `jobs:read` |
+| `jobs create`, `jobs retry`, `jobs cancel` | `jobs:write` |
+| `schedules list`, `schedules get`, `diff` (schedules) | `schedules:read` |
+| `schedules create`, `schedules delete`, `schedules run-once` | `schedules:write` |
+| `webhooks endpoints list`, `diff` (endpoints) | `webhooks:read` |
+| `webhooks deliver`, `webhooks endpoints create/delete/test` | `webhooks:write` |
+| `apply` | Read and write scopes for the resources in the plan. A dry run requires the read scopes. |
+
+## Declarative configuration
+
+```yaml
+# yaml-language-server: $schema=https://sendmq.com/schemas/sendmq.v1.json
+version: 1
+
+schedules:
+  - name: nightly-reconciliation
+    schedule_type: cron
+    expression: "cron(0 2 * * ? *)"
+    timezone: Asia/Jakarta
+    url: "${APP_BASE_URL}/api/jobs/reconcile"
+    method: POST
+    status: active
+    retry:
+      max_attempts: 5
+
+webhook_endpoints:
+  - name: billing-receiver
+    url: "${APP_BASE_URL}/api/webhooks/sendmq"
+    enabled: true
+    event_types:
+      - "invoice.paid"
+```
+
+- Supports `${ENV_VAR}` and `${ENV_VAR:-default}` interpolation.
+- `sendmq init --format json` generates `sendmq.json` with `$schema` attached.
+- `sendmq validate` checks syntax, required env vars, and schema locally without network calls.
+- `sendmq diff` previews creates, updates, and unchanged resources without mutating your workspace.
+- `sendmq apply --dry-run` verifies execution without calling write APIs.
+- Pass `--prune` only when you explicitly want to cancel/delete remote resources not listed in `sendmq.yaml`.
+
+## Common commands
+
+```bash
+# Enqueue an idempotent HTTP job
+npx @sendmq/cli jobs create \
+  --url https://api.example.com/hooks/rebuild \
+  --method POST \
+  --body '{"deploy_id":"dep_123"}' \
+  --idempotency-key deploy:dep_123 \
+  --json
+
+# Inspect and retry failed jobs
+npx @sendmq/cli jobs list --status failed --limit 10 --json
+npx @sendmq/cli jobs list --tag payments --status failed --json
+npx @sendmq/cli jobs create --url https://receiver.example/jobs --tag payments --tag reconciliation --metadata '{"invoice_id":"inv-42"}' --dry-run --json
+npx @sendmq/cli jobs attempts job_123 --json
+npx @sendmq/cli jobs retry job_123 --json
+
+# Manage schedules
+npx @sendmq/cli schedules list --json
+npx @sendmq/cli schedules create \
+  --url https://api.example.com/jobs/nightly \
+  --type cron \
+  --expression "cron(0 2 * * ? *)" \
+  --timezone Asia/Jakarta \
+  --status paused \
+  --json
+npx @sendmq/cli schedules run-once sch_123 --json
+
+# Publish webhooks & test endpoints
+npx @sendmq/cli webhooks deliver \
+  --event-type deploy.succeeded \
+  --payload '{"sha":"abc123"}' \
+  --idempotency-key deploy:abc123 \
+  --json
+npx @sendmq/cli webhooks endpoints list --json
+npx @sendmq/cli webhooks endpoints test ep_123 --json
+```
+
+## Documentation
+
+- [CLI and GitHub Actions](https://sendmq.com/docs/cli)
+- [Configuration schema](https://sendmq.com/schemas/sendmq.v1.json)
+- [API reference](https://sendmq.com/docs#endpoints)
+
+## Development
+
+Run `npm test` and `npm pack` from the `cli/` directory.
+
+SendMQ is available under the [MIT License](LICENSE).

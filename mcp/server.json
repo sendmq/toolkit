@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lelianto/sendmq-workspace",
+  "title": "SendMQ Workspace",
+  "description": "Inspect SendMQ jobs, attempts, usage, and schedules with a scoped workspace key.",
+  "version": "1.1.0",
+  "websiteUrl": "https://sendmq.com/docs/mcp",
+  "repository": {
+    "url": "https://github.com/sendmq/toolkit",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@sendmq/mcp",
+      "version": "1.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SENDMQ_API_KEY",
+          "description": "Scoped SendMQ workspace API key",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "SENDMQ_MCP_ENABLE_AI_WRITES",
+          "description": "Set to true to expose billable AI job and batch submission tools.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}
