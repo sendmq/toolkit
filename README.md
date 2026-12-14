@@ -15,9 +15,11 @@ Open-source packages for building with [SendMQ](https://sendmq.com). Use a scope
 
 For other languages, see the [Python SDK](https://github.com/lelianto/sendmq-python), [Go SDK](https://github.com/lelianto/sendmq-go), and [Laravel package](https://github.com/lelianto/sendmq-laravel). The [integrations repository](https://github.com/lelianto/sendmq-integrations) contains GitHub Actions and Agent Skills.
 
+To check the CLI installation without a workspace key, run `npx @sendmq/cli --version`. For a first delivery, follow the [CLI walkthrough](docs/testing.md#send-one-real-job-from-your-checkout) to enqueue a job, inspect its attempts, and confirm receipt.
+
 ## Contributing
 
-Follow the [Toolkit testing guide](docs/testing.md) to run local checks and verify a real delivery from a Developer workspace.
+Follow the [Toolkit testing guide](docs/testing.md) for local checks, npm packaging, and a hosted smoke test. Use Node.js 22 or newer for development.
 
 Open issues and pull requests here for the packages listed above. See the [contribution guidelines](https://github.com/sendmq/.github/blob/main/CONTRIBUTING.md) and the [security policy](https://github.com/sendmq/.github/blob/main/SECURITY.md).
 

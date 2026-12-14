@@ -1,0 +1,10 @@
+{
+  "name": "sendmq-toolkit",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:packages": "node scripts/test-packages.mjs"
+  }
+}
