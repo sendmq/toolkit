@@ -19,7 +19,7 @@ To check the CLI installation without a workspace key, run `npx @sendmq/cli --ve
 
 ## Contributing
 
-Follow the [Toolkit testing guide](docs/testing.md) for local checks, npm packaging, and a hosted smoke test. Use Node.js 22 or newer for development.
+Start with the [contributor map](CONTRIBUTING.md) to find the right package, source files, and tests. Browse [examples](examples/README.md) for copyable configurations, and follow the [testing guide](docs/testing.md) for local checks, npm packaging, and a hosted smoke test. Use Node.js 22 or newer for development.
 
 Open issues and pull requests here for the packages listed above. See the [contribution guidelines](https://github.com/sendmq/.github/blob/main/CONTRIBUTING.md) and the [security policy](https://github.com/sendmq/.github/blob/main/SECURITY.md).
 

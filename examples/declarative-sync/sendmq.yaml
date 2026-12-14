@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../../schemas/sendmq.v1.json
+version: 1
+schedules:
+  - name: nightly-reconciliation
+    schedule_type: cron
+    expression: "cron(0 2 * * ? *)"
+    timezone: UTC
+    url: "${APP_BASE_URL:-https://receiver.example}/jobs/reconcile"
+    method: POST
+    status: paused

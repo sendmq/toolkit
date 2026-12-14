@@ -24,6 +24,7 @@ jobs:
       - run: npm --prefix sdk/typescript ci --ignore-scripts
       - run: npm --prefix sdk/typescript test
       - run: npm --prefix cli test
+      - run: node cli/bin/sendmq.mjs validate -f examples/declarative-sync/sendmq.yaml
       - run: npm --prefix mcp ci --ignore-scripts
       - run: npm --prefix mcp test
       - run: npm --prefix integrations/n8n test
