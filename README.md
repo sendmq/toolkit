@@ -1,4 +1,8 @@
-# SendMQ Developer Toolkit
+<h1 align="center">
+  <img src="assets/sendmq-logo-light.png" alt="SendMQ" width="280">
+  <br>
+  Developer Toolkit
+</h1>
 
 Open-source packages for building with [SendMQ](https://sendmq.com). Use a scoped workspace key from the [SendMQ Console](https://sendmq.com/console) and follow the [product documentation](https://sendmq.com/docs) for API behavior and setup.
 
