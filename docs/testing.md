@@ -8,6 +8,7 @@ Use Node.js 22 or newer. Fork [SendMQ Toolkit](https://github.com/sendmq/toolkit
 npm --prefix sdk/typescript ci --ignore-scripts
 npm --prefix sdk/typescript test
 npm --prefix cli test
+node cli/bin/sendmq.mjs validate -f examples/declarative-sync/sendmq.yaml
 npm --prefix mcp ci --ignore-scripts
 npm --prefix mcp test
 npm --prefix integrations/n8n test
