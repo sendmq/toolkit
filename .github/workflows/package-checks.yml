@@ -6,7 +6,8 @@ on:
 permissions:
   contents: read
 jobs:
-  packages:
+  platform:
+    name: Package tests (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -27,3 +28,12 @@ jobs:
       - run: npm --prefix mcp test
       - run: npm --prefix integrations/n8n test
       - run: npm run test:packages
+  packages:
+    if: ${{ always() }}
+    needs: platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both platforms to pass
+        if: ${{ needs.platform.result != 'success' }}
+        run: exit 1
