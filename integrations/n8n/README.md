@@ -9,7 +9,7 @@ Install the [npm package](https://www.npmjs.com/package/n8n-nodes-sendmq) into t
 ```sh
 mkdir -p ~/.n8n/nodes
 cd ~/.n8n/nodes
-npm install n8n-nodes-sendmq@0.1.0
+npm install n8n-nodes-sendmq@0.2.0
 ```
 
 Restart n8n and create a **SendMQ API** credential. The node calls `https://sendmq.com`. Install the package on every n8n worker that runs the workflow. In a container, apply the installation to the n8n user’s persistent directory or image.
