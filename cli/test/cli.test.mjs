@@ -12,10 +12,59 @@ const execFileAsync = promisify(execFile);
 
 const CLI_BIN = resolve(import.meta.dirname, "../bin/sendmq.mjs");
 
+test("schedule preview sends only occurrence fields to the read-only preview operation", async (t) => {
+  const requests = [];
+  const occurrences = ["2026-11-01T05:30:00Z", "2026-11-02T06:30:00Z"];
+  const server = http.createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    requests.push([req.method, req.url, JSON.parse(body)]);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ occurrences }));
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => server.close());
+  const env = { ...process.env, SENDMQ_API_KEY: "smq_test", SENDMQ_API_URL: `http://127.0.0.1:${server.address().port}` };
+  const { stdout } = await execFileAsync(process.execPath, [CLI_BIN, "schedules", "preview", "--type", "cron",
+    "--expression", "cron(30 1 * * ? *)", "--timezone", "America/New_York", "--after", "2026-11-01T00:00:00Z",
+    "--limit", "2", "--json"], { env });
+  assert.deepEqual(JSON.parse(stdout), { occurrences });
+  assert.deepEqual(requests, [["POST", "/v1/schedules/preview", {
+    schedule_type: "cron", expression: "cron(30 1 * * ? *)", timezone: "America/New_York",
+    after: "2026-11-01T00:00:00Z", limit: 2,
+  }]]);
+});
+
 test("CLI reports the version in its package manifest", async () => {
   const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const { stdout } = await execFileAsync(process.execPath, [CLI_BIN, "--version"]);
   assert.equal(stdout.trim(), manifest.version);
+});
+
+test("candidate CLI previews preserve ingress bytes and send no backfill mutations", async (t) => {
+  const requests = [];
+  const raw = '{"id":9007199254740993}';
+  const ingressPath = "/v1/webhook-ingress/src_fixture/preview";
+  const projection = '{"matched":true,"payload":' + raw + '}';
+  const server = http.createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    requests.push([req.method, req.url, body]);
+    res.writeHead(200, { "Content-Type": "application/json" }).end(req.url === ingressPath ? projection : "{}");
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => server.close());
+  const env = { ...process.env, SENDMQ_API_KEY: "smq_test", SENDMQ_API_URL: `http://127.0.0.1:${server.address().port}` };
+  const cli = (...args) => execFileAsync(process.execPath, [CLI_BIN, ...args, "--json"], { env });
+  const { stdout } = await cli("webhooks", "preview-ingress", "src_fixture", "--payload", raw);
+  assert.equal(stdout.trim(), projection);
+  await cli("schedules", "preview-backfill", "sch_fixture", "--scheduled-at", "2026-11-01T05:30:00Z");
+  await cli("webhooks", "endpoints", "retry-preset", "whk_fixture", "--preset", "default");
+  assert.deepEqual(requests, [
+    ["POST", "/v1/webhook-ingress/src_fixture/preview", raw],
+    ["POST", "/v1/schedules/sch_fixture/backfill/preview", '{"scheduled_at":"2026-11-01T05:30:00Z"}'],
+    ["PATCH", "/v1/webhook-endpoints/whk_fixture", '{"retry_preset":""}'],
+  ]);
 });
 
 test("CLI submits job labels and filters jobs by tag", async (t) => {

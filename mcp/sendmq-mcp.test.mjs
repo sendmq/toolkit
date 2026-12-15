@@ -34,8 +34,8 @@ test("workspace MCP finds agent actions and schedules only with an opted-in endp
       const status = history && req.url.includes("denied") ? 403 : 200;
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(status === 403 ? { error: "hidden" } : history
-        ? { attempts: [{ attempt_number: 1, http_status: 503, response_excerpt: "hidden" }] }
-        : { id: "job_diagnose", type: "http_job", status: "retrying", attempt_count: 1, headers: "hidden" }));
+        ? { attempts: [{ attempt_number: 1, http_status: req.url.includes("throttled") ? 429 : 503, response_excerpt: "hidden" }] }
+        : { id: req.url.split("/").at(-1), type: "http_job", status: "retrying", attempt_count: 1, headers: "hidden" }));
       return;
     }
     if (req.url === "/v1/ai/delivery-traces/aib_123") {
@@ -138,6 +138,8 @@ test("workspace MCP finds agent actions and schedules only with an opted-in endp
   assert.deepEqual(requests.slice(-2).map(({ method, url }) => [method, url]).sort(), [
     ["GET", "/v1/jobs/job_diagnose"], ["GET", "/v1/jobs/job_diagnose/attempts"],
   ]);
+  const throttled = await diagnose("job_diagnose_throttled");
+  assert.match(JSON.parse(throttled.content[0].text).result.check, /rate limit/i);
   const denied = await diagnose("job_diagnose_denied");
   assert.equal(denied.isError, true);
   assert.match(denied.content[0].text, /403/);

@@ -1,0 +1,213 @@
+{
+  "name": "SendMQ - Process delivery",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sendmq-delivery",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "cb141757-b6ca-4de5-92bc-ca8fbd9ed1df",
+      "name": "SendMQ delivery",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "4f9676b0-b7b6-49cb-af58-63d431134792"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4bec2921-4780-4755-bd97-72f8c757334d",
+              "leftValue": "={{ typeof $json.body?.event_id === 'string' && $json.body.event_id.length >= 1 && $json.body.event_id.length <= 120 && !/[^A-Za-z0-9_.:-]/.test($json.body.event_id) && $json.body.payload !== null && typeof $json.body.payload === 'object' && !Array.isArray($json.body.payload) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a225de87-65b9-4c70-8e61-2c9b98e0ea48",
+      "name": "Validate event",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH inserted AS (\n  INSERT INTO sendmq_demo_events (event_id, payload)\n  VALUES ($1, $2::jsonb)\n  ON CONFLICT (event_id) DO NOTHING\n  RETURNING 1\n)\nSELECT count(*)::integer AS inserted FROM inserted;",
+        "options": {
+          "queryReplacement": "={{ [$json.body.event_id, JSON.stringify($json.body.payload)] }}"
+        }
+      },
+      "id": "60903213-5558-495a-be49-59c6290be692",
+      "name": "Store event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 204,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Demo-N8n-Execution",
+                "value": "={{ String($execution.id) }}"
+              },
+              {
+                "name": "X-Demo-N8n-Node",
+                "value": "Stored"
+              },
+              {
+                "name": "X-Demo-N8n-Time",
+                "value": "={{ $now.toUTC().toISO() }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "0a8b1a01-1964-4103-89fa-13f26bc06911",
+      "name": "Stored",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        735,
+        -55
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {
+          "responseCode": 503,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Demo-N8n-Execution",
+                "value": "={{ String($execution.id) }}"
+              },
+              {
+                "name": "X-Demo-N8n-Node",
+                "value": "Temporary failure"
+              },
+              {
+                "name": "X-Demo-N8n-Time",
+                "value": "={{ $now.toUTC().toISO() }}"
+              }
+            ]
+          }
+        },
+        "responseBody": "{\"error\":\"temporary_failure\"}"
+      },
+      "id": "465d11d8-56c9-4b21-bd7c-11901a1deeed",
+      "name": "Temporary failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        735,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {
+          "responseCode": 400
+        },
+        "responseBody": "{\"error\":\"invalid_event\"}"
+      },
+      "id": "695a02a6-e146-4479-8a23-875735717f25",
+      "name": "Invalid event",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        250
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "SendMQ delivery": {
+      "main": [
+        [
+          {
+            "node": "Validate event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate event": {
+      "main": [
+        [
+          {
+            "node": "Store event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store event": {
+      "main": [
+        [
+          {
+            "node": "Stored",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Temporary failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  }
+}

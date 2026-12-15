@@ -108,6 +108,9 @@ export type Schedule = {
 };
 
 export type WebhookEventInput = { event_type: string; payload: JSONValue; endpoint_ids?: string[]; retry?: RetryOptions };
+export type WebhookRetryPreset = "" | "single_attempt" | "extended";
+export type IngressPreview = { matched: boolean; event_type?: string; endpoint_id?: string; payload?: JSONValue };
+export type BackfillPreview = { scheduled_at: string; eligible: boolean; reason?: string; delivery_deadline?: string };
 export type PublishedWebhookEvent = {
   event_id: string;
   event_type: string;
@@ -353,12 +356,20 @@ export class SendMQ {
   };
 
   readonly schedules = {
+    previewBackfill: (id: string, body: { scheduled_at: string; expected_target_url?: string }) =>
+      this.request<BackfillPreview>(`/v1/schedules/${encodeURIComponent(id)}/backfill/preview`, { method: "POST", body }),
     create: (body: CreateScheduleInput) => this.request<Schedule>("/v1/schedules", { method: "POST", body }),
     list: () => this.request<{ schedules: Schedule[] }>("/v1/schedules"),
     get: (id: string) => this.request<Schedule>(`/v1/schedules/${encodeURIComponent(id)}`),
   };
 
   readonly webhooks = {
+    previewIngress: (source: string, body: Record<string, JSONValue>) =>
+      this.request<IngressPreview>(`/v1/webhook-ingress/${encodeURIComponent(source)}/preview`, { method: "POST", body }),
+    setEndpointRetryPreset: (id: string, retry_preset: WebhookRetryPreset, applicationID?: string) => {
+      const base = applicationID === undefined ? "/v1/webhook-endpoints" : `/v1/webhook-applications/${encodeURIComponent(applicationID)}/endpoints`;
+      return this.request<{ id: string; retry_preset?: WebhookRetryPreset }>(`${base}/${encodeURIComponent(id)}`, { method: "PATCH", body: { retry_preset } });
+    },
     publishEvent: (body: WebhookEventInput, options: { idempotencyKey?: string } = {}) =>
       this.request<PublishedWebhookEvent>("/v1/webhooks/deliver", {
         method: "POST", body, idempotencyKey: options.idempotencyKey, idempotent: true,
@@ -508,7 +519,7 @@ export class SendMQ {
   }
 
   private async request<T>(path: string, options: {
-    method?: "POST" | "PUT" | "DELETE";
+    method?: "POST" | "PUT" | "PATCH" | "DELETE";
     body?: unknown;
     idempotencyKey?: string;
     idempotent?: boolean;

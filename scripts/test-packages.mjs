@@ -28,7 +28,11 @@ try {
   run(["--input-type=module", "--eval", `
     import assert from "node:assert/strict";
     import { SendMQ } from "@sendmq/sdk";
-    assert.equal(typeof new SendMQ({ apiKey: "test-key" }).jobs.create, "function");
+    const client = new SendMQ({ apiKey: "test-key" });
+    assert.equal(typeof client.jobs.create, "function");
+    assert.equal(typeof client.webhooks.previewIngress, "function");
+    assert.equal(typeof client.schedules.previewBackfill, "function");
+    assert.equal(typeof client.webhooks.setEndpointRetryPreset, "function");
   `], consumer);
 
   writeFileSync(join(consumer, "consumer.ts"), `
@@ -41,7 +45,14 @@ try {
   const installedManifest = (name) => JSON.parse(readFileSync(join(consumer, "node_modules", name, "package.json"), "utf8"));
   const cli = installedManifest("@sendmq/cli");
   assert.equal(run([join("node_modules", cli.name, cli.bin.sendmq), "--version"], consumer).trim(), cli.version);
-  assert.match(run([join("node_modules", cli.name, cli.bin.sendmq), "--help"], consumer), /jobs diagnose <id>/);
+  const cliHelp = run([join("node_modules", cli.name, cli.bin.sendmq), "--help"], consumer);
+  assert.match(cliHelp, /jobs diagnose <id>/);
+  assert.match(cliHelp, /migrate svix-inventory <app>/);
+  assert.match(cliHelp, /migrate svix-preview/);
+  assert.match(cliHelp, /schedules preview/);
+  assert.match(cliHelp, /schedules preview-backfill/);
+  assert.match(cliHelp, /webhooks preview-ingress/);
+  assert.match(cliHelp, /webhooks endpoints retry-preset/);
 
   const mcp = installedManifest("@sendmq/mcp");
   const mcpResult = spawnSync(process.execPath, [join("node_modules", mcp.name, mcp.bin["sendmq-mcp"])], {
