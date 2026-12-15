@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
+import { summarizeJob } from "./job-diagnosis.mjs";
 
 const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
@@ -49,34 +50,43 @@ const aiWritesEnabled = process.env.SENDMQ_MCP_ENABLE_AI_WRITES === "true";
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 const sendsWork = { readOnlyHint: false, openWorldHint: true };
 
-async function request(method, path, { body, key } = {}) {
+async function requestJSON(method, path, { body, key } = {}) {
   const headers = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (key) headers["Idempotency-Key"] = key;
 
-  try {
-    const response = await fetch(new URL(path, apiBase), {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      redirect: "error",
-      signal: AbortSignal.timeout(15000),
-    });
-    const raw = await response.text();
-    let result = null;
-    let nonJSON = false;
-    if (raw.length > 0) {
-      try {
-        result = JSON.parse(raw);
-      } catch {
-        nonJSON = true;
-        result = { error: "Non-JSON response from SendMQ API" };
-      }
+  const response = await fetch(new URL(path, apiBase), {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  const raw = await response.text();
+  let result = null;
+  let nonJSON = false;
+  if (raw.length > 0) {
+    try {
+      result = JSON.parse(raw);
+    } catch {
+      nonJSON = true;
+      result = { error: "Non-JSON response from SendMQ API" };
     }
-    return {
-      isError: !response.ok || nonJSON,
-      content: [{ type: "text", text: JSON.stringify({ http_status: response.status, result }, null, 2) }],
-    };
+  }
+  return {
+    isError: !response.ok || nonJSON,
+    http_status: response.status,
+    result,
+  };
+}
+
+function jsonReply({ isError, ...data }) {
+  return { isError, content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+}
+
+async function request(method, path, options) {
+  try {
+    return jsonReply(await requestJSON(method, path, options));
   } catch {
     return {
       isError: true,
@@ -162,6 +172,26 @@ function workspaceServer() {
     inputSchema: z.object({ id: jobID }),
     annotations: readOnly,
   }, ({ id }) => request("GET", `/v1/jobs/${id}/attempts`));
+
+  server.registerTool("sendmq_diagnose_job", {
+    description: "Summarize a job's delivery status, latest attempt and retry timing. Omits destination, payload, headers and receiver text. Requires jobs:read.",
+    inputSchema: z.object({ id: jobID }),
+    annotations: readOnly,
+  }, async ({ id }) => {
+    try {
+      const path = `/v1/jobs/${id}`;
+      const [job, history] = await Promise.all([requestJSON("GET", path), requestJSON("GET", `${path}/attempts`)]);
+      const error = [job, history].find((reply) => reply.isError);
+      if (error) return jsonReply({
+        isError: true,
+        http_status: error.http_status,
+        error: "Could not read the job or its attempt history. Check the job ID and jobs:read scope.",
+      });
+      return jsonReply({ isError: false, result: summarizeJob(id, job.result, history.result) });
+    } catch {
+      return { isError: true, content: [{ type: "text", text: "Could not diagnose delivery. Check the API connection and response format." }] };
+    }
+  });
 
   server.registerTool("sendmq_get_ai_run", {
     description: "Read an AI job result (aij_...) or batch progress (aib_...). Requires ai:read. Job output is model-generated content.",

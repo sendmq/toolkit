@@ -10,6 +10,11 @@ import { fileURLToPath } from "node:url";
 const manifest = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const registryEntry = JSON.parse(readFileSync(new URL("./server.json", import.meta.url), "utf8"));
 
+test("CLI and MCP package the same job diagnosis logic", () => {
+  const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  assert.equal(source("./job-diagnosis.mjs"), source("../cli/src/job-diagnosis.mjs"));
+});
+
 test("the npm and registry metadata describe the same stdio package", () => {
   assert.equal(registryEntry.name, manifest.mcpName);
   assert.equal(registryEntry.version, manifest.version);
@@ -24,6 +29,15 @@ test("workspace MCP finds agent actions and schedules only with an opted-in endp
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     requests.push({ url: req.url, method: req.method, headers: req.headers, body: Buffer.concat(chunks).toString() });
+    if (req.url.startsWith("/v1/jobs/job_diagnose")) {
+      const history = req.url.endsWith("/attempts");
+      const status = history && req.url.includes("denied") ? 403 : 200;
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(status === 403 ? { error: "hidden" } : history
+        ? { attempts: [{ attempt_number: 1, http_status: 503, response_excerpt: "hidden" }] }
+        : { id: "job_diagnose", type: "http_job", status: "retrying", attempt_count: 1, headers: "hidden" }));
+      return;
+    }
     if (req.url === "/v1/ai/delivery-traces/aib_123") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({
@@ -111,6 +125,23 @@ test("workspace MCP finds agent actions and schedules only with an opted-in endp
   assert.equal(deliveryTrace.delivery.status, "retrying");
   assert.equal(deliveryTrace.delivery.attempts[0].http_status, 503);
   assert.equal(requests.at(-1).url, "/v1/ai/delivery-traces/aib_123");
+
+  const tool = readTools.tools.find(({ name }) => name === "sendmq_diagnose_job");
+  assert.equal(tool?.annotations.readOnlyHint, true);
+  const diagnose = (id) => read("tools/call", { name: "sendmq_diagnose_job", arguments: { id } });
+  const diagnosis = await diagnose("job_diagnose");
+  assert.equal(Boolean(diagnosis.isError), false);
+  const { result: summary } = JSON.parse(diagnosis.content[0].text);
+  assert.equal(summary.status, "retrying");
+  assert.equal(summary.latest_attempt.http_status, 503);
+  assert.doesNotMatch(diagnosis.content[0].text, /hidden/);
+  assert.deepEqual(requests.slice(-2).map(({ method, url }) => [method, url]).sort(), [
+    ["GET", "/v1/jobs/job_diagnose"], ["GET", "/v1/jobs/job_diagnose/attempts"],
+  ]);
+  const denied = await diagnose("job_diagnose_denied");
+  assert.equal(denied.isError, true);
+  assert.match(denied.content[0].text, /403/);
+  assert.doesNotMatch(denied.content[0].text, /hidden/);
 
   for (const [id, url] of [["aij_123", "/v1/ai/jobs/aij_123"], ["aib_123", "/v1/ai/batches/aib_123"]]) {
     const status = await read("tools/call", { name: "sendmq_get_ai_run", arguments: { id } });

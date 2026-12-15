@@ -43,7 +43,7 @@ Grant only the scopes your workflow needs:
 
 | Command group | Required scopes |
 | --- | --- |
-| `jobs list`, `jobs get`, `jobs attempts` | `jobs:read` |
+| `jobs list`, `jobs get`, `jobs attempts`, `jobs diagnose` | `jobs:read` |
 | `jobs create`, `jobs retry`, `jobs cancel` | `jobs:write` |
 | `schedules list`, `schedules get`, `diff` (schedules) | `schedules:read` |
 | `schedules create`, `schedules delete`, `schedules run-once` | `schedules:write` |
@@ -124,6 +124,8 @@ npx @sendmq/cli webhooks endpoints test ep_123 --json
 ```
 
 ## Documentation
+
+Run `sendmq jobs diagnose JOB_ID` to get the job status, attempt count, latest HTTP outcome and next retry time when available. Add `--json` for structured output. The summary omits destination URLs, headers, payloads, and receiver-provided text. Try the [retry and idempotency example](../examples/retry-and-deduplication/README.md) from a Toolkit checkout.
 
 - [CLI and GitHub Actions](https://sendmq.com/docs/cli)
 - [Configuration schema](https://sendmq.com/schemas/sendmq.v1.json)

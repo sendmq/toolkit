@@ -21,6 +21,8 @@ This configuration downloads the pinned npm version on first use. Once connected
 
 ## Configure tools
 
+When running the server from this checkout, use `sendmq_diagnose_job` with a job ID and a `jobs:read` key to summarize delivery status, the latest attempt and retry timing. The summary omits destination URLs, headers, payloads, and receiver-provided text.
+
 | Optional environment variable | Purpose |
 | --- | --- |
 | `SENDMQ_MCP_ENABLE_WRITES=true` | Exposes enqueue, publish and schedule tools. Each still requires the matching API-key scope. |

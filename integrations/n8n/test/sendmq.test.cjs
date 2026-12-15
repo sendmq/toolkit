@@ -44,3 +44,30 @@ test("fetches a job and protects the authorization credential", async () => {
 	});
 	assert.equal(items[0].json.status, "succeeded");
 });
+
+test("gets attempt history by job ID and preserves the response and item pairing", async () => {
+	const node = new SendMq();
+	const properties = node.description.properties;
+	assert.ok(properties.find(({ name }) => name === "operation").options.some(({ value }) => value === "getAttempts"));
+	assert.ok(properties.find(({ name }) => name === "jobId").displayOptions.show.operation.includes("getAttempts"));
+	const id = "job_1234567890abcdef12345678";
+	const history = { attempts: [{ attempt_number: 1, http_status: 503 }, { attempt_number: 2, http_status: 204 }] };
+	const context = {
+		getInputData: () => [{ json: {} }, { json: {} }],
+		getNodeParameter: (key) => key === "operation" ? "getAttempts" : id,
+		helpers: { httpRequestWithAuthentication: async (credential, options) => {
+			assert.equal(credential, "sendMqApi");
+			assert.deepEqual(options, {
+				url: `https://sendmq.com/v1/jobs/${id}/attempts`,
+				method: "GET", json: true, disableFollowRedirect: true,
+			});
+			return history;
+		} },
+	};
+	assert.deepEqual(await node.execute.call(context), [[
+		{ json: history, pairedItem: { item: 0 } },
+		{ json: history, pairedItem: { item: 1 } },
+	]]);
+	context.getNodeParameter = (key) => key === "operation" ? "getAttempts" : "../bad";
+	await assert.rejects(node.execute.call(context), /valid SendMQ job ID/);
+});

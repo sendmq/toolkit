@@ -25,6 +25,7 @@
   },
   "files": [
     "sendmq-mcp.mjs",
+    "job-diagnosis.mjs",
     "server.json"
   ],
   "scripts": {

@@ -41,6 +41,7 @@ try {
   const installedManifest = (name) => JSON.parse(readFileSync(join(consumer, "node_modules", name, "package.json"), "utf8"));
   const cli = installedManifest("@sendmq/cli");
   assert.equal(run([join("node_modules", cli.name, cli.bin.sendmq), "--version"], consumer).trim(), cli.version);
+  assert.match(run([join("node_modules", cli.name, cli.bin.sendmq), "--help"], consumer), /jobs diagnose <id>/);
 
   const mcp = installedManifest("@sendmq/mcp");
   const mcpResult = spawnSync(process.execPath, [join("node_modules", mcp.name, mcp.bin["sendmq-mcp"])], {
@@ -61,6 +62,9 @@ try {
       const exports = require("n8n-nodes-sendmq/" + entry);
       assert.ok(Object.values(exports).some((value) => typeof value === "function"), entry);
     }
+    const { SendMq } = require("n8n-nodes-sendmq/" + manifest.n8n.nodes[0]);
+    const operation = new SendMq().description.properties.find(({ name }) => name === "operation");
+    assert.ok(operation.options.some(({ value }) => value === "getAttempts"));
   `], consumer);
 
   console.log("Installed and checked all four Toolkit tarballs.");

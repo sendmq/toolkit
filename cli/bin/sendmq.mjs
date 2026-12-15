@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { loadConfig } from "../src/config.mjs";
 import { SendMQCLIClient } from "../src/client.mjs";
+import { summarizeJob } from "../src/job-diagnosis.mjs";
 import { applySync, formatPlanMarkdown, planSync } from "../src/sync.mjs";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -60,7 +61,7 @@ const INIT_JSON_TEMPLATE = `${JSON.stringify(
 )}\n`;
 
 function printHelp() {
-  console.log(`sendmq v${VERSION} — Official CLI for SendMQ
+  console.log(`sendmq v${version} — Official CLI for SendMQ
 
 Usage:
   sendmq <command> [subcommand] [options]
@@ -79,6 +80,7 @@ Commands:
   jobs list [--status <status>] [--queue <name>] [--tag <tag>] [--limit <n>] [--json]
   jobs get <id> [--json]
   jobs attempts <id> [--json]
+  jobs diagnose <id> [--json]
   jobs retry <id> [--json]
   jobs cancel <id> [--json]
 
@@ -320,6 +322,20 @@ async function main() {
     if (sub === "attempts") {
       if (!arg) throw new Error("Job ID is required: sendmq jobs attempts <id>");
       output(await client.getJobAttempts(arg), asJson);
+      return;
+    }
+    if (sub === "diagnose") {
+      if (!/^job_[A-Za-z0-9_-]+$/.test(arg ?? "")) throw new Error("Enter a valid SendMQ job ID.");
+      const [job, history] = await Promise.all([client.getJob(arg), client.getJobAttempts(arg)]).catch((error) => {
+        const status = Number.isInteger(error.status) ? ` (HTTP ${error.status})` : "";
+        throw new Error(`Could not read the job or its attempt history${status}. Check the API URL and jobs:read scope.`);
+      });
+      output(summarizeJob(arg, job, history), asJson, (diagnosis) => [
+        `${diagnosis.job_id}: ${diagnosis.status} (${diagnosis.attempt_count} attempts)`,
+        diagnosis.summary,
+        diagnosis.next_retry_at && `Next retry: ${diagnosis.next_retry_at}`,
+        diagnosis.check,
+      ].filter(Boolean).join("\n"));
       return;
     }
     if (sub === "retry") {
