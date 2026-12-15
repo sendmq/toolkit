@@ -19,9 +19,10 @@ class SendMq {
 				options: [
 					{ name: "Enqueue Job", value: "enqueue", action: "Enqueue an HTTP job" },
 					{ name: "Get Job", value: "get", action: "Get an HTTP job" },
+					{ name: "Get Job Attempts", value: "getAttempts", action: "Get attempts for an HTTP job" },
 				],
 			},
-			{ displayName: "Job ID", name: "jobId", type: "string", default: "", required: true, displayOptions: { show: { operation: ["get"] } } },
+			{ displayName: "Job ID", name: "jobId", type: "string", default: "", required: true, displayOptions: { show: { operation: ["get", "getAttempts"] } } },
 			{ displayName: "Target URL", name: "targetUrl", type: "string", default: "", required: true, displayOptions: enqueueOnly },
 			{
 				displayName: "Method", name: "method", type: "options", default: "POST", displayOptions: enqueueOnly,
@@ -43,12 +44,13 @@ class SendMq {
 		for (let item = 0; item < items.length; item++) {
 			const operation = this.getNodeParameter("operation", item);
 			const options = { method: "GET", url: api, json: true, disableFollowRedirect: true };
-			if (operation === "get") {
+			if (operation === "get" || operation === "getAttempts") {
 				const id = this.getNodeParameter("jobId", item);
 				if (!/^job_[a-f0-9]{24}$/.test(id)) {
 					throw new Error("Enter a valid SendMQ job ID.");
 				}
 				options.url += "/" + id;
+				if (operation === "getAttempts") options.url += "/attempts";
 			} else if (operation === "enqueue") {
 				options.method = "POST";
 				options.body = {

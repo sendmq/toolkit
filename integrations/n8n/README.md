@@ -2,6 +2,8 @@
 
 The package adds **Enqueue Job** and **Get Job**. Enqueue accepts the destination URL, method, JSON body, logical queue, priority, and idempotency key. Get retrieves job status by ID. Use an API key with `jobs:write` to enqueue and `jobs:read` to inspect jobs. A destination-restricted key is suitable when the workflow uses a fixed set of hosts.
 
+The Toolkit source also includes **Get Job Attempts**. Build or install a package from a checkout containing this operation to use it. Pass the job ID from Enqueue Job or Get Job and read the `attempts` array in the output. The operation uses `jobs:read`.
+
 Install the [npm package](https://www.npmjs.com/package/n8n-nodes-sendmq) into the n8n node package directory:
 
 ```sh
