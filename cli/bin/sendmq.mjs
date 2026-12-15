@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { loadConfig } from "../src/config.mjs";
 import { SendMQCLIClient } from "../src/client.mjs";
 import { summarizeJob } from "../src/job-diagnosis.mjs";
+import { buildSvixPreview } from "../src/svix-preview.mjs";
+import { readSvixInventory } from "../src/svix-inventory.mjs";
 import { applySync, formatPlanMarkdown, planSync } from "../src/sync.mjs";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -71,6 +73,11 @@ Commands:
   validate [-f sendmq.yaml] [--json]           Validate declarative config locally
   diff [-f sendmq.yaml] [--prune] [--json]     Preview changes against SendMQ workspace
   apply [-f sendmq.yaml] [--dry-run] [--prune] [--json]
+  migrate svix-preview [snapshot.json] [--json]
+  migrate svix-inventory <app> [--json]
+  schedules preview --type <cron|one_time> --expression <expression>
+                    [--timezone <zone>] [--after <RFC3339>] [--anchor <RFC3339>] [--limit <1–20>] [--json]
+  schedules preview-backfill <id> --scheduled-at <RFC3339> [--expected-target-url <url>] [--json]
                                                Apply sendmq.yaml to SendMQ workspace
 
   jobs create --url <url> [--method POST] [--body <json>] [--header "K: V"]
@@ -95,6 +102,8 @@ Commands:
   webhooks deliver --event-type <type> --payload <json> [--endpoint-ids a,b]
                    [--idempotency-key <key>] [--dry-run] [--json]
   webhooks endpoints list [--json]
+  webhooks preview-ingress <source> --payload <json> [--json]
+  webhooks endpoints retry-preset <id> --preset <default|single_attempt|extended> [--json]
   webhooks endpoints create --url <url> [--event-types a,b] [--enabled true|false]
                             [--test-only] [--json]
   webhooks endpoints delete <id> [--json]
@@ -218,6 +227,30 @@ async function main() {
     }
     writeFileSync(targetPath, format === "json" ? INIT_JSON_TEMPLATE : INIT_YAML_TEMPLATE, "utf8");
     output({ created: targetPath, format }, asJson, () => `Created ${targetName}`);
+    return;
+  }
+
+  if (cmd === "migrate" && sub === "svix-inventory") {
+    const inventory = await readSvixInventory(arg, {
+      serverURL: process.env.SVIX_SERVER_URL, token: process.env.SVIX_AUTH_TOKEN,
+    });
+    output(inventory, asJson, ({ endpoints }) => endpoints.length
+      ? endpoints.map(({ id, origin, disabled }) => `${id}\t${origin}\t${disabled ? "disabled" : "enabled"}`).join("\n")
+      : "No Svix endpoints found.");
+    return;
+  }
+
+  if (cmd === "migrate" && sub === "svix-preview") {
+    let snapshot;
+    try {
+      snapshot = JSON.parse(readFileSync(arg ?? 0, "utf8"));
+    } catch {
+      throw new Error("Could not read migration snapshot JSON.");
+    }
+    if (!snapshot || typeof snapshot !== "object") throw new Error("Invalid migration snapshot.");
+    const { source, target, mapping } = snapshot;
+    output({ steps: buildSvixPreview(source, target, mapping) }, asJson,
+      ({ steps }) => steps.map(({ sourceID, targetID, action }) => `${sourceID} → ${targetID}\t${action}`).join("\n"));
     return;
   }
 
@@ -352,6 +385,35 @@ async function main() {
   }
 
   if (cmd === "schedules") {
+    if (sub === "preview-backfill") {
+      const scheduledAt = flags["scheduled-at"];
+      const expectedTarget = flags["expected-target-url"];
+      if (!arg || typeof scheduledAt !== "string" || !scheduledAt.trim() || (expectedTarget !== undefined && typeof expectedTarget !== "string")) {
+        throw new Error("Provide a schedule ID and --scheduled-at for 'schedules preview-backfill'.");
+      }
+      output(await makeClient(flags).previewBackfill(arg, { scheduled_at: scheduledAt, expected_target_url: expectedTarget }), asJson);
+      return;
+    }
+    if (sub === "preview") {
+      if (!["cron", "one_time"].includes(flags.type) || typeof flags.expression !== "string" || !flags.expression.trim()) {
+        throw new Error("--type (cron|one_time) and --expression are required for 'schedules preview'.");
+      }
+      const payload = { schedule_type: flags.type, expression: flags.expression };
+      for (const flag of ["timezone", "after", "anchor"]) {
+        if (flags[flag] === undefined) continue;
+        if (typeof flags[flag] !== "string") throw new Error(`--${flag} requires a value.`);
+        payload[flag] = flags[flag];
+      }
+      if (flags.limit !== undefined) {
+        if (typeof flags.limit !== "string" || !/^(?:[1-9]|1[0-9]|20)$/.test(flags.limit)) {
+          throw new Error("--limit must be an integer from 1 to 20.");
+        }
+        payload.limit = Number(flags.limit);
+      }
+      output(await makeClient(flags).previewSchedule(payload), asJson);
+      return;
+    }
+
     if (sub === "create") {
       if (!flags.url || !flags.type || !flags.expression) {
         throw new Error("--url, --type (cron|one_time), and --expression are required for 'schedules create'");
@@ -406,6 +468,13 @@ async function main() {
   }
 
   if (cmd === "webhooks") {
+    if (sub === "preview-ingress") {
+      if (!arg || typeof flags.payload !== "string" || !flags.payload.trim()) {
+        throw new Error("Provide a source ID and --payload for 'webhooks preview-ingress'.");
+      }
+      console.log(await makeClient(flags).previewIngress(arg, flags.payload));
+      return;
+    }
     if (sub === "deliver") {
       if (!flags["event-type"] || flags.payload === undefined) {
         throw new Error("--event-type and --payload are required for 'webhooks deliver'");
@@ -434,6 +503,14 @@ async function main() {
       const epAction = positionals[2];
       const epId = positionals[3];
       const client = makeClient(flags);
+      if (epAction === "retry-preset") {
+        const preset = flags.preset;
+        if (!epId || !["default", "single_attempt", "extended"].includes(preset)) {
+          throw new Error("Provide an endpoint ID and --preset (default|single_attempt|extended).");
+        }
+        output(await client.updateWebhookEndpoint(epId, { retry_preset: preset === "default" ? "" : preset }), asJson);
+        return;
+      }
       if (epAction === "list") {
         const res = await client.listWebhookEndpoints();
         output(res, asJson, (r) => {

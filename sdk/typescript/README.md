@@ -101,3 +101,7 @@ Pass `baseURL: "http://localhost:8080"` to connect to the local Go API. Keep wor
 Run `npm ci`, `npm test`, and `npm pack` in `sdk/typescript/`. To test the tarball in another application, pass its path to `npm install`.
 
 SendMQ is available under the [MIT License](LICENSE).
+
+## Candidate preview and retry preset APIs
+
+When the API origin enables the respective capabilities, call `client.webhooks.previewIngress(sourceID, payload)` to evaluate source rules or `client.schedules.previewBackfill(scheduleID, { scheduled_at })` to inspect a past occurrence. Neither call queues work. Use `client.webhooks.setEndpointRetryPreset(endpointID, "extended", applicationID)` to update retry behavior on new deliveries. Omit `applicationID` for legacy workspace endpoints and pass `""` to restore the default.

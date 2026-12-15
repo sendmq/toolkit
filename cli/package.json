@@ -1,6 +1,6 @@
 {
   "name": "@sendmq/cli",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "Official CLI for SendMQ — manage HTTP jobs, webhooks, schedules, and declarative sendmq.yaml sync from your terminal, AI coding tools, or CI/CD",
   "license": "MIT",
   "homepage": "https://sendmq.com/docs",

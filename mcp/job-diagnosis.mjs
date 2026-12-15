@@ -55,7 +55,8 @@ export function summarizeJob(id, job, history) {
   } else if (!waitingReason && ["succeeded", "failed", "retrying"].includes(status)) {
     const outcome = httpStatus ? `Endpoint returned HTTP ${httpStatus}.` : errorCode && transport[errorCode][0];
     if (outcome) summary = status === "retrying" ? `${outcome} ${summary}` : outcome;
-    if (httpStatus >= 500) check = "Check endpoint logs and upstream dependencies at the attempt time.";
+    if (httpStatus === 429) check = "Check the receiver rate limit and its Retry-After response header.";
+    else if (httpStatus >= 500) check = "Check endpoint logs and upstream dependencies at the attempt time.";
     else if (!httpStatus && errorCode) check = transport[errorCode][1];
   }
   const nextRetry = status === "retrying" && !waitingReason

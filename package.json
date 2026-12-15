@@ -5,6 +5,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "test:examples": "node --test examples/*.test.mjs examples/retry-and-deduplication/*.test.mjs",
     "test:packages": "node scripts/test-packages.mjs"
   }
 }

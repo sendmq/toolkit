@@ -22,13 +22,13 @@ export class SendMQCLIClient {
     this.maxRetries = maxRetries;
   }
 
-  async request(path, { method = "GET", body, idempotencyKey, idempotent = false } = {}) {
+  async request(path, { method = "GET", body, rawJSON, rawResponse = false, idempotencyKey, idempotent = false } = {}) {
     const headers = {
       Authorization: `Bearer ${this.apiKey}`,
       Accept: "application/json",
       "User-Agent": "@sendmq/cli/0.2.0",
     };
-    if (body !== undefined) {
+    if (body !== undefined || rawJSON !== undefined) {
       headers["Content-Type"] = "application/json";
     }
     if (idempotencyKey) {
@@ -44,7 +44,7 @@ export class SendMQCLIClient {
         res = await fetch(`${this.baseURL}${path}`, {
           method,
           headers,
-          body: body !== undefined ? JSON.stringify(body) : undefined,
+          body: rawJSON ?? (body !== undefined ? JSON.stringify(body) : undefined),
           redirect: "manual",
           signal: AbortSignal.timeout(35_000),
         });
@@ -64,6 +64,7 @@ export class SendMQCLIClient {
       if (res.status === 204) return null;
 
       const text = await res.text();
+      if (res.ok && rawResponse) return text;
       let data = null;
       if (text) {
         try {
@@ -121,6 +122,12 @@ export class SendMQCLIClient {
   createSchedule(body) {
     return this.request("/v1/schedules", { method: "POST", body });
   }
+  previewSchedule(body) {
+    return this.request("/v1/schedules/preview", { method: "POST", body });
+  }
+  previewBackfill(id, body) {
+    return this.request(`/v1/schedules/${encodeURIComponent(id)}/backfill/preview`, { method: "POST", body });
+  }
   updateSchedule(id, body) {
     return this.request(`/v1/schedules/${encodeURIComponent(id)}`, { method: "PATCH", body });
   }
@@ -132,6 +139,9 @@ export class SendMQCLIClient {
   }
 
   // Webhooks
+  previewIngress(source, rawJSON) {
+    return this.request(`/v1/webhook-ingress/${encodeURIComponent(source)}/preview`, { method: "POST", rawJSON, rawResponse: true });
+  }
   deliverWebhook(body, idempotencyKey) {
     return this.request("/v1/webhooks/deliver", { method: "POST", body, idempotencyKey, idempotent: Boolean(idempotencyKey) });
   }

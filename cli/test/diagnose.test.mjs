@@ -37,6 +37,16 @@ test("jobs diagnose reports retry, recovery and uncertain delivery using only sa
   assert.match((await diagnose()).stdout, /HTTP 503.*Retry scheduled/s);
   assert.doesNotMatch(JSON.stringify(retrying), /hidden/);
 
+  Object.assign(attempts[0], { http_status: 429, retry_decision: "retry_after" });
+  const throttled = await read();
+  assert.equal(throttled.latest_attempt.retry_decision, "retry_after");
+  assert.match(throttled.check, /rate limit/i);
+
+  Object.assign(attempts[0], { http_status: 0, error_code: "TIMEOUT" });
+  const timedOut = await read();
+  assert.match(timedOut.summary, /timed out/i);
+  assert.match(timedOut.check, /receiver logs/i);
+
   Object.assign(job, { status: "succeeded", attempt_count: 2 });
   attempts.unshift({ attempt_number: 2, http_status: 204 });
   const succeeded = await read();

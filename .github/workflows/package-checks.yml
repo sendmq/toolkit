@@ -2,7 +2,7 @@ name: Package checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, codex/verify-toolkit-release-20261215]
 permissions:
   contents: read
 jobs:
@@ -28,7 +28,7 @@ jobs:
       - run: npm --prefix mcp ci --ignore-scripts
       - run: npm --prefix mcp test
       - run: npm --prefix integrations/n8n test
-      - run: node --test examples/retry-and-deduplication/receiver.test.mjs
+      - run: npm run test:examples
       - run: npm run test:packages
   packages:
     if: ${{ always() }}

@@ -59,6 +59,27 @@ test("the SDK sends authenticated requests for the core SendMQ API", async (t) =
   });
 });
 
+test("SDK sends candidate preview and retry preset requests to their scoped routes", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push([new URL(url).pathname, options.method, JSON.parse(options.body)]);
+    return Response.json({});
+  });
+  const client = new SendMQ({ apiKey: "test-key" });
+  const payload = { invoice: "inv_fixture" };
+  const scheduledAt = "2026-11-01T05:30:00Z";
+  await client.webhooks.previewIngress("src_fixture", payload);
+  await client.schedules.previewBackfill("sch_fixture", { scheduled_at: scheduledAt });
+  await client.webhooks.setEndpointRetryPreset("whk_fixture", "extended");
+  await client.webhooks.setEndpointRetryPreset("whk_fixture", "");
+  assert.deepEqual(requests, [
+    ["/v1/webhook-ingress/src_fixture/preview", "POST", payload],
+    ["/v1/schedules/sch_fixture/backfill/preview", "POST", { scheduled_at: scheduledAt }],
+    ["/v1/webhook-endpoints/whk_fixture", "PATCH", { retry_preset: "extended" }],
+    ["/v1/webhook-endpoints/whk_fixture", "PATCH", { retry_preset: "" }],
+  ]);
+});
+
 test("SDK requests disable redirects and enforce a deadline", async (t) => {
   const fetchMock = t.mock.method(globalThis, "fetch", async (_url, options) => {
     assert.equal(options.redirect, "error");

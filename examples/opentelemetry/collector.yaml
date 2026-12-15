@@ -1,0 +1,25 @@
+receivers:
+  prometheus/sendmq:
+    config:
+      scrape_configs:
+        - job_name: sendmq-workspace
+          scheme: https
+          metrics_path: /v1/telemetry/metrics
+          scrape_interval: 60s
+          scrape_timeout: 10s
+          authorization:
+            type: Bearer
+            credentials: ${env:SENDMQ_READ_KEY}
+          static_configs:
+            - targets: [sendmq.com]
+processors:
+  batch: {}
+exporters:
+  otlphttp/customer:
+    endpoint: ${env:OTEL_EXPORTER_OTLP_ENDPOINT}
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus/sendmq]
+      processors: [batch]
+      exporters: [otlphttp/customer]

@@ -11,7 +11,7 @@ Use Node.js 20.9 or newer. Inject `SENDMQ_API_KEY` into the subprocess through y
   "mcpServers": {
     "sendmq-workspace": {
       "command": "npx",
-      "args": ["--yes", "--package=@sendmq/mcp@1.1.0", "sendmq-mcp"]
+      "args": ["--yes", "--package=@sendmq/mcp@1.2.0", "sendmq-mcp"]
     }
   }
 }

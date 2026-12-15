@@ -1,0 +1,273 @@
+{
+  "name": "SendMQ - Enqueue event",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sendmq-ingress",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a5eb33d4-04d2-4cd7-8121-50f17df6ff31",
+      "name": "Incoming event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "9902cced-29ca-4498-bacb-f4d1e8bf03ee"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b8232440-0d69-4b24-857d-86ed30af6b88",
+              "leftValue": "={{ typeof $json.body?.event_id === 'string' && $json.body.event_id.length >= 1 && $json.body.event_id.length <= 120 && !/[^A-Za-z0-9_.:-]/.test($json.body.event_id) && $json.body.payload !== null && typeof $json.body.payload === 'object' && !Array.isArray($json.body.payload) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "073ef310-6237-4ec0-99dc-b7ebc53bf0e7",
+      "name": "Validate event",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://sendmq.com/v1/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'n8n:' + $json.body.event_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { url: 'https://n8n.example.com/webhook/sendmq-delivery', method: 'POST', body: { event_id: $json.body.event_id, payload: $json.body.payload }, retry: { max_attempts: 5 } } }}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "0009ad93-3d6d-49ba-be1c-f3c4ab7bab65",
+      "name": "Enqueue job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e94f1405-3449-4889-a577-5d0a8b61e42b",
+              "leftValue": "={{ $json.statusCode === 202 && typeof $json.body?.id === 'string' && $json.body.id.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ebc42362-5d6a-4c10-a51d-a7df2dbc8d78",
+      "name": "Confirm enqueue",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        735,
+        -75
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Demo-N8n-Execution",
+                "value": "={{ String($execution.id) }}"
+              },
+              {
+                "name": "X-Demo-N8n-Node",
+                "value": "Accepted"
+              },
+              {
+                "name": "X-Demo-N8n-Time",
+                "value": "={{ $now.toUTC().toISO() }}"
+              }
+            ]
+          }
+        },
+        "responseBody": "={{ { job_id: $json.body.id } }}"
+      },
+      "id": "0a2a512f-a112-450f-b801-bf195738241e",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        985,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {
+          "responseCode": 503
+        },
+        "responseBody": "{\"error\":\"temporary_failure\"}"
+      },
+      "id": "5fa20e9f-889c-4370-a1ae-2c87cab99553",
+      "name": "Temporary failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        735,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "options": {
+          "responseCode": 400
+        },
+        "responseBody": "{\"error\":\"invalid_event\"}"
+      },
+      "id": "d5a1fc7b-d8de-450f-9941-ec277d249071",
+      "name": "Invalid event",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        250
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Incoming event": {
+      "main": [
+        [
+          {
+            "node": "Validate event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate event": {
+      "main": [
+        [
+          {
+            "node": "Enqueue job",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enqueue job": {
+      "main": [
+        [
+          {
+            "node": "Confirm enqueue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Temporary failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm enqueue": {
+      "main": [
+        [
+          {
+            "node": "Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Temporary failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  }
+}
