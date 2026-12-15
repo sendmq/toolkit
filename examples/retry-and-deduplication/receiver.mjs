@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 
-const port = Number(process.argv[2] ?? 8787);
+const port = Number(process.argv.slice(2).find((arg) => arg !== "--docker") ?? 8787);
+const host = process.argv.includes("--docker") ? "0.0.0.0" : "127.0.0.1";
 const counts = new Map();
 
 const server = createServer(async (req, res) => {
@@ -47,6 +48,7 @@ const server = createServer(async (req, res) => {
   res.writeHead(status).end();
 });
 
-server.listen(port, "127.0.0.1", () => {
-  console.log(JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/delivery` }));
+server.listen(port, host, () => {
+  const receiverHost = host === "0.0.0.0" ? "sendmq-retry-receiver" : host;
+  console.log(JSON.stringify({ url: `http://${receiverHost}:${server.address().port}/delivery` }));
 });

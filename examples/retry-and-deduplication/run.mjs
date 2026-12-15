@@ -15,10 +15,12 @@ async function runCLI(args, timeout = 20_000) {
 
 async function run() {
   const target = new URL(process.argv[2]);
-  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(target.hostname);
-  if ((target.protocol !== "https:" && !(target.protocol === "http:" && loopback)) ||
+  const loopback = ["127.0.0.1", "localhost", "[::1]"];
+  const localAPI = process.env.SENDMQ_API_URL && loopback.includes(new URL(process.env.SENDMQ_API_URL).hostname);
+  const localReceiver = loopback.includes(target.hostname) || target.hostname === "sendmq-retry-receiver";
+  if ((target.protocol !== "https:" && !(target.protocol === "http:" && localAPI && localReceiver)) ||
       target.username || target.password) {
-    throw new Error("Supply an HTTPS test receiver URL or an HTTP loopback receiver for a local stack.");
+    throw new Error("Supply an HTTPS test receiver, or set a loopback SENDMQ_API_URL and use a loopback or sendmq-retry-receiver HTTP target.");
   }
   if (!process.env.SENDMQ_API_KEY) throw new Error("Set SENDMQ_API_KEY with jobs:read and jobs:write.");
 

@@ -89,3 +89,16 @@ test("the recipe sees 503 then 204 and reuses the same job for a duplicate submi
   assert.deepEqual(JSON.parse((await logs.next()).value), { run_id: result.run_id, attempt: 1, status: 503 });
   assert.deepEqual(JSON.parse((await logs.next()).value), { run_id: result.run_id, attempt: 2, status: 204 });
 });
+
+test("Docker receiver announces its network hostname, while hosted API rejects private HTTP targets", { timeout: 10000 }, async (t) => {
+  const child = spawn(process.execPath, [examplePath("./receiver.mjs"), "0", "--docker"], { stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => child.kill());
+  const logs = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const { url } = JSON.parse((await logs.next()).value);
+  assert.equal(new URL(url).hostname, "sendmq-retry-receiver");
+  const localURL = url.replace("sendmq-retry-receiver", "127.0.0.1");
+  assert.equal((await fetch(localURL)).status, 405);
+  await assert.rejects(promisify(execFile)(process.execPath, [examplePath("./run.mjs"), url], {
+    env: { ...process.env, SENDMQ_API_KEY: "", SENDMQ_API_URL: "https://sendmq.example" },
+  }), /set a loopback SENDMQ_API_URL/);
+});

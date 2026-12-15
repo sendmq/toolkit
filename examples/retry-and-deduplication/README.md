@@ -25,3 +25,21 @@ node cli/bin/sendmq.mjs jobs diagnose JOB_ID --json
 Stop the receiver and remove the temporary route when finished. The example creates one completed job in the test workspace and keeps its receiver state in memory.
 
 The automated check runs the example receiver and CLI against a loopback API fixture. Use the steps above to verify delivery with a SendMQ worker.
+
+### Docker Compose
+
+Run the receiver on the same network as the SendMQ worker. From the Toolkit root, with the default SendMQ Compose project running:
+
+```sh
+docker run --rm --name sendmq-retry-receiver --network sendmq_default \
+  --mount "type=bind,source=$PWD/examples/retry-and-deduplication/receiver.mjs,target=/receiver.mjs,readonly" \
+  node:22 node /receiver.mjs 8787 --docker
+```
+
+From a second terminal, set `SENDMQ_API_URL=http://127.0.0.1:8080` and use a local workspace key before running:
+
+```sh
+node examples/retry-and-deduplication/run.mjs http://sendmq-retry-receiver:8787/delivery
+```
+
+Use the worker's network name in place of `sendmq_default` if you changed the Compose project name. The receiver is reachable on the Docker network, with no published host port.
