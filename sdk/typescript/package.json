@@ -1,6 +1,6 @@
 {
   "name": "@sendmq/sdk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "TypeScript client for SendMQ HTTP jobs, webhooks, and schedules",
   "license": "MIT",
   "homepage": "https://sendmq.com/docs",

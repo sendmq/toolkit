@@ -1,6 +1,6 @@
 {
   "name": "@sendmq/mcp",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Connect an MCP client to your SendMQ workspace over stdio",
   "mcpName": "io.github.lelianto/sendmq-workspace",
   "license": "MIT",

@@ -3,7 +3,7 @@
   "name": "io.github.lelianto/sendmq-workspace",
   "title": "SendMQ Workspace",
   "description": "Inspect SendMQ jobs, attempts, usage, and schedules with a scoped workspace key.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "websiteUrl": "https://sendmq.com/docs/mcp",
   "repository": {
     "url": "https://github.com/sendmq/toolkit",
@@ -15,7 +15,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@sendmq/mcp",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "transport": {
         "type": "stdio"
       },
