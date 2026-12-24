@@ -1,34 +1,72 @@
 {
-  "name": "n8n-nodes-sendmq",
-  "version": "0.2.0",
-  "description": "SendMQ HTTP job operations for self-hosted n8n",
+  "name": "@sendmq/n8n-nodes-sendmq",
+  "version": "0.3.0",
+  "description": "n8n node for SendMQ: queue HTTP jobs with retries, create schedules and publish signed webhooks",
   "license": "MIT",
+  "homepage": "https://github.com/sendmq/toolkit/tree/main/integrations/n8n#readme",
   "keywords": [
     "n8n-community-node-package",
-    "sendmq"
+    "n8n",
+    "n8n-node",
+    "sendmq",
+    "webhook",
+    "webhooks",
+    "queue",
+    "job-queue",
+    "message-queue",
+    "background-jobs",
+    "retry",
+    "idempotency",
+    "scheduler",
+    "cron",
+    "workflow-automation"
   ],
+  "author": {
+    "name": "SendMQ",
+    "email": "support@sendmq.com",
+    "url": "https://sendmq.com"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sendmq/toolkit.git",
     "directory": "integrations/n8n"
   },
+  "bugs": {
+    "url": "https://github.com/sendmq/toolkit/issues"
+  },
   "files": [
-    "credentials",
-    "nodes"
+    "dist",
+    "!dist/tsconfig.tsbuildinfo"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "test": "node --test test/sendmq.test.cjs"
+    "build": "n8n-node build",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "test": "node --test test/sendmq.test.cjs",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease"
   },
   "n8n": {
     "n8nNodesApiVersion": 1,
+    "strict": true,
     "credentials": [
-      "credentials/SendMqApi.credentials.js"
+      "dist/credentials/SendMqApi.credentials.js"
     ],
     "nodes": [
-      "nodes/SendMQ/SendMq.node.js"
+      "dist/nodes/SendMQ/SendMq.node.js"
     ]
   },
-  "bugs": {
-    "url": "https://github.com/sendmq/toolkit/issues"
+  "devDependencies": {
+    "@n8n/node-cli": "1.7.4",
+    "eslint": "9.39.4",
+    "prettier": "3.8.3",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
   }
 }

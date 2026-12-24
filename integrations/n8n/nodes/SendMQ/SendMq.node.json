@@ -1,0 +1,27 @@
+{
+	"node": "@sendmq/n8n-nodes-sendmq.sendMq",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Development"],
+	"alias": [
+		"queue",
+		"message queue",
+		"job queue",
+		"background job",
+		"http job",
+		"webhook",
+		"retry",
+		"idempotency",
+		"delay",
+		"schedule",
+		"cron"
+	],
+	"resources": {
+		"primaryDocumentation": [
+			{ "url": "https://github.com/sendmq/toolkit/tree/main/integrations/n8n#readme" }
+		],
+		"credentialDocumentation": [
+			{ "url": "https://github.com/sendmq/toolkit/tree/main/integrations/n8n#credentials" }
+		]
+	}
+}

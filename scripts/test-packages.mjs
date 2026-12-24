@@ -68,14 +68,14 @@ try {
 
   run(["--eval", `
     const assert = require("node:assert/strict");
-    const manifest = require("n8n-nodes-sendmq/package.json");
+    const manifest = require("@sendmq/n8n-nodes-sendmq/package.json");
     for (const entry of [...manifest.n8n.nodes, ...manifest.n8n.credentials]) {
-      const exports = require("n8n-nodes-sendmq/" + entry);
+      const exports = require("@sendmq/n8n-nodes-sendmq/" + entry);
       assert.ok(Object.values(exports).some((value) => typeof value === "function"), entry);
     }
-    const { SendMq } = require("n8n-nodes-sendmq/" + manifest.n8n.nodes[0]);
-    const operation = new SendMq().description.properties.find(({ name }) => name === "operation");
-    assert.ok(operation.options.some(({ value }) => value === "getAttempts"));
+    const { SendMq } = require("@sendmq/n8n-nodes-sendmq/" + manifest.n8n.nodes[0]);
+    const operation = new SendMq().description.properties.filter(({ name }) => name === "operation");
+    assert.ok(operation.flatMap(({ options }) => options).some(({ value }) => value === "getAttempts"));
   `], consumer);
 
   console.log("Installed and checked all four Toolkit tarballs.");

@@ -11,6 +11,9 @@ npm --prefix cli test
 node cli/bin/sendmq.mjs validate -f examples/declarative-sync/sendmq.yaml
 npm --prefix mcp ci --ignore-scripts
 npm --prefix mcp test
+npm --prefix integrations/n8n ci --ignore-scripts
+npm --prefix integrations/n8n run lint
+npm --prefix integrations/n8n run build
 npm --prefix integrations/n8n test
 node --test examples/retry-and-deduplication/receiver.test.mjs
 npm run test:packages
@@ -25,8 +28,18 @@ Update both copies of `job-diagnosis.mjs` together when changing the CLI and MCP
 1. Run the checks above from the release commit. Review user-facing changes against the affected package README and the [SendMQ API reference](https://sendmq.com/docs).
 2. Verify the package name and next version with `npm view <package> version`. For an MCP release, keep the versions in `mcp/package.json`, `mcp/package-lock.json`, and `mcp/server.json` aligned.
 3. Run `npm pack --dry-run` in the package directory. Review the file list for local configuration, credentials, and unrelated files. Build the candidate with `npm pack` and retain the resulting archive.
-4. Exercise the affected package with the hosted smoke test below. For an n8n release, install the candidate in a disposable self-hosted n8n instance and run Enqueue Job, Get Job, and Get Job Attempts.
-5. Publish the reviewed tarball from the release commit using an account with package access. Install the exact released version from npm in a clean project and repeat the relevant smoke check before updating installation examples or announcing the release. For MCP, verify the corresponding version in the MCP Registry.
+4. Exercise the affected package with the hosted smoke test below. For an n8n release, install the candidate in a disposable self-hosted n8n instance and run each changed operation.
+5. For the n8n node, follow the [n8n release steps](#release-the-n8n-node). n8n only verifies packages that GitHub Actions published with provenance. For the other packages, publish the reviewed tarball from the release commit using an account with package access. Install the exact released version from npm in a clean project and repeat the relevant smoke check before updating installation examples or announcing the release. For MCP, verify the corresponding version in the MCP Registry.
+
+## Release the n8n node
+
+The [publish workflow](../.github/workflows/publish-n8n.yml) publishes `@sendmq/n8n-nodes-sendmq` through npm trusted publishing. It holds no npm token. An npm maintainer registers `publish-n8n.yml` in `sendmq/toolkit` as the trusted publisher once.
+
+1. Merge the version change in `integrations/n8n/package.json` and `package-lock.json` to `main`.
+2. Tag that commit `n8n-v<version>` and push the tag. The workflow stops if the tag and the package version differ, or if the commit is not on `main`.
+3. After npm shows the version, run `npx @n8n/scan-community-package @sendmq/n8n-nodes-sendmq`.
+
+Before a release, scan the build with `npx @n8n/scan-community-package integrations/n8n`. A local scan skips the provenance and source checks.
 
 ## Send one real job from your checkout
 

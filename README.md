@@ -11,7 +11,7 @@ Open-source packages for building with [SendMQ](https://sendmq.com). Use a scope
 | TypeScript SDK | [sdk/typescript](sdk/typescript) | `npm install @sendmq/sdk` |
 | CLI and declarative sync | [cli](cli) · [configuration schema](schemas/sendmq.v1.json) | `npx @sendmq/cli --help` |
 | Workspace MCP server | [mcp](mcp) | [Connect a client](mcp/README.md) |
-| Self-hosted n8n node | [integrations/n8n](integrations/n8n) | `npm install n8n-nodes-sendmq` |
+| n8n node | [integrations/n8n](integrations/n8n) | `npm install @sendmq/n8n-nodes-sendmq` |
 
 For other languages, see the [Python SDK](https://github.com/lelianto/sendmq-python), [Go SDK](https://github.com/lelianto/sendmq-go), and [Laravel package](https://github.com/lelianto/sendmq-laravel). The [integrations repository](https://github.com/lelianto/sendmq-integrations) contains GitHub Actions and Agent Skills.
 
