@@ -10,7 +10,7 @@ assets/               Artwork used by repository documentation
 cli/                  @sendmq/cli
 docs/                 Toolkit-wide guides and proposals
 examples/             Copyable configurations and integration recipes
-integrations/n8n/     n8n-nodes-sendmq
+integrations/n8n/     @sendmq/n8n-nodes-sendmq
 mcp/                  @sendmq/mcp
 schemas/              Versioned declarative configuration schemas
 scripts/              Repository-level verification tools
@@ -29,8 +29,8 @@ sdk/typescript/       @sendmq/sdk
 | Declarative matching, diff, apply, or pruning | [`cli/src/sync.mjs`](cli/src/sync.mjs) | Cover both the plan and resulting requests in [CLI tests](cli/test/cli.test.mjs), including dry runs or partial failures where relevant. Keep [`cli/src/index.mjs`](cli/src/index.mjs) as the package export boundary. |
 | Workspace MCP tool, permission gate, or stdio behavior | [`mcp/sendmq-mcp.mjs`](mcp/sendmq-mcp.mjs) | Verify tool discovery and invocation in [MCP tests](mcp/sendmq-mcp.test.mjs). Document scopes and opt-in behavior in the [MCP README](mcp/README.md). |
 | Workspace MCP Registry metadata | [`mcp/server.json`](mcp/server.json) and [`mcp/package.json`](mcp/package.json) | Run [MCP tests](mcp/sendmq-mcp.test.mjs) to check manifest parity. Update the lockfile if package metadata changes. |
-| n8n operation, field, or result mapping | [`integrations/n8n/nodes/SendMQ/SendMq.node.js`](integrations/n8n/nodes/SendMQ/SendMq.node.js) | Extend [n8n tests](integrations/n8n/test/sendmq.test.cjs) and update the [n8n README](integrations/n8n/README.md). |
-| n8n authentication or credential field | [`integrations/n8n/credentials/SendMqApi.credentials.js`](integrations/n8n/credentials/SendMqApi.credentials.js) | Test credential wiring in [n8n tests](integrations/n8n/test/sendmq.test.cjs). Register additional entry files in [the n8n manifest](integrations/n8n/package.json). |
+| n8n operation, field, or result mapping | [`integrations/n8n/nodes/SendMQ/SendMq.node.ts`](integrations/n8n/nodes/SendMQ/SendMq.node.ts) | Extend [n8n tests](integrations/n8n/test/sendmq.test.cjs) and update the [n8n README](integrations/n8n/README.md). |
+| n8n authentication or credential field | [`integrations/n8n/credentials/SendMqApi.credentials.ts`](integrations/n8n/credentials/SendMqApi.credentials.ts) | Test credential wiring in [n8n tests](integrations/n8n/test/sendmq.test.cjs). Register additional entry files in [the n8n manifest](integrations/n8n/package.json). |
 | Copyable integration recipe or sample config | [`examples/<recipe>/`](examples/README.md) | Include a README, prerequisites, commands, and expected results. Put test-only input beside the owning package's tests when a fixture file is warranted. |
 | Package install instructions or usage reference | The package README | Verify the commands with the package's documented runtime. Link to the package from the root README when the change affects discovery. |
 | Instructions used across packages, CI, or release verification | [`docs/`](docs/testing.md), [`.github/workflows/`](.github/workflows/package-checks.yml), [`scripts/`](scripts/test-packages.mjs) | Update the testing guide when commands change. Keep the required `packages` check when modifying the platform jobs. |

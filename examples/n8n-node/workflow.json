@@ -1,0 +1,69 @@
+{
+  "name": "SendMQ - Queue a job and read its attempts",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6f0a4f5e-6a5c-4d0e-9a35-0b8a6d1f7c01",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\"order_id\": \"order-123\", \"total\": 42}",
+        "options": {}
+      },
+      "id": "6f0a4f5e-6a5c-4d0e-9a35-0b8a6d1f7c02",
+      "name": "Sample order",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "resource": "job",
+        "operation": "enqueue",
+        "target": "url",
+        "targetUrl": "https://receiver.example/orders",
+        "method": "POST",
+        "body": "={{ JSON.stringify($json) }}",
+        "idempotencyKey": "={{ $json.order_id }}"
+      },
+      "id": "6f0a4f5e-6a5c-4d0e-9a35-0b8a6d1f7c03",
+      "name": "Enqueue job",
+      "type": "@sendmq/n8n-nodes-sendmq.sendMq",
+      "typeVersion": 1,
+      "position": [440, 0]
+    },
+    {
+      "parameters": { "amount": 10, "unit": "seconds" },
+      "id": "6f0a4f5e-6a5c-4d0e-9a35-0b8a6d1f7c04",
+      "name": "Wait for delivery",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [660, 0],
+      "webhookId": "6f0a4f5e-6a5c-4d0e-9a35-0b8a6d1f7c05"
+    },
+    {
+      "parameters": {
+        "resource": "job",
+        "operation": "getAttempts",
+        "jobId": "={{ $json.id }}"
+      },
+      "id": "6f0a4f5e-6a5c-4d0e-9a35-0b8a6d1f7c06",
+      "name": "Get attempts",
+      "type": "@sendmq/n8n-nodes-sendmq.sendMq",
+      "typeVersion": 1,
+      "position": [880, 0]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": { "main": [[{ "node": "Sample order", "type": "main", "index": 0 }]] },
+    "Sample order": { "main": [[{ "node": "Enqueue job", "type": "main", "index": 0 }]] },
+    "Enqueue job": { "main": [[{ "node": "Wait for delivery", "type": "main", "index": 0 }]] },
+    "Wait for delivery": { "main": [[{ "node": "Get attempts", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

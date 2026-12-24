@@ -1,0 +1,39 @@
+# Publishes integrations/n8n to npm with a provenance statement, which n8n
+# requires for verified community nodes. Authentication uses npm trusted
+# publishing (OIDC), so this repository stores no npm token.
+name: Publish n8n node
+on:
+  push:
+    tags: ["n8n-v*.*.*"]
+permissions: {}
+concurrency:
+  group: publish-n8n
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: integrations/n8n
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Trusted publishing needs npm 11.5.1 or later, which Node.js 24 includes.
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24
+      - name: Check the tag
+        run: |
+          test "$GITHUB_REF_NAME" = "n8n-v$(node -p 'require("./package.json").version')"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      # In GitHub Actions this lints, builds, and runs npm publish with provenance.
+      - run: npm run release

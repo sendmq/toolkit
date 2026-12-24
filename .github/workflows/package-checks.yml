@@ -27,6 +27,11 @@ jobs:
       - run: node cli/bin/sendmq.mjs validate -f examples/declarative-sync/sendmq.yaml
       - run: npm --prefix mcp ci --ignore-scripts
       - run: npm --prefix mcp test
+      - run: npm --prefix integrations/n8n ci --ignore-scripts
+      - run: npm run lint
+        working-directory: integrations/n8n
+      - run: npm run build
+        working-directory: integrations/n8n
       - run: npm --prefix integrations/n8n test
       - run: npm run test:examples
       - run: npm run test:packages
