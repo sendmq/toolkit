@@ -59,6 +59,18 @@ await sendmq.schedules.create({
 });
 ```
 
+## Control order and overlap
+
+```ts
+// Jobs with the same ordering key are delivered one at a time.
+const invoice = await sendmq.jobs.create({ url: "https://your-service.example/invoice", ordering_key: "customer-42" });
+
+// This job starts after its parent succeeds and is canceled if the parent fails. jobs.get reports the wait in waiting_reason.
+await sendmq.jobs.create({ url: "https://your-service.example/receipt", parent_job_id: invoice.id });
+```
+
+Delivery remains at least once, so keep receivers idempotent. For schedules, set `overlap_policy` to `allow`, `skip`, or `queue` to choose what happens when the previous run is still active.
+
 ## Submit an AI job and inspect its callback
 
 Configure an OpenAI key and rates for your chosen model in the workspace first. Set `SENDMQ_AI_MODEL` to the model in `openai/<model>` form and `SENDMQ_CALLBACK_URL` to your HTTPS callback endpoint. This BYOK example sets a budget of 1,000 microdollars for estimated provider costs based on those rates.

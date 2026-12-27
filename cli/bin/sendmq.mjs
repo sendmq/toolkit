@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { loadConfig } from "../src/config.mjs";
 import { SendMQCLIClient } from "../src/client.mjs";
+import { listen, newListenSecret, resolveForwardTarget } from "../src/listen.mjs";
 import { summarizeJob } from "../src/job-diagnosis.mjs";
 import { buildSvixPreview } from "../src/svix-preview.mjs";
 import { readSvixInventory } from "../src/svix-inventory.mjs";
@@ -80,9 +81,13 @@ Commands:
   schedules preview-backfill <id> --scheduled-at <RFC3339> [--expected-target-url <url>] [--json]
                                                Apply sendmq.yaml to SendMQ workspace
 
+  listen --forward-to <port|local URL> [--event-type <a,b>] [--secret <whsec_…>] [--json]
+                                               Forward new webhook events to this computer
+
   jobs create --url <url> [--method POST] [--body <json>] [--header "K: V"]
               [--queue <name>] [--delay <sec>] [--max-attempts <n>]
               [--tag <tag> ...] [--metadata <json>]
+              [--ordering-key <key>] [--parent-job-id <id>]
               [--idempotency-key <key>] [--dry-run] [--json]
   jobs list [--status <status>] [--queue <name>] [--tag <tag>] [--limit <n>] [--json]
   jobs get <id> [--json]
@@ -94,6 +99,7 @@ Commands:
   schedules list [--json]
   schedules get <id> [--json]
   schedules create --url <url> --type <cron|one_time> --expression <expr>
+                   [--overlap-policy <allow|skip|queue>]
                    [--timezone UTC] [--method POST] [--status active|paused]
                    [--body <json>] [--dry-run] [--json]
   schedules delete <id> [--json]
@@ -187,6 +193,12 @@ function parseIntFlag(raw, name, { min = 0 } = {}) {
   return n;
 }
 
+function parseTextFlag(raw, name) {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== "string" || !raw.trim()) throw new Error(`--${name} requires a value`);
+  return raw;
+}
+
 function makeClient(flags, configApiUrl) {
   return new SendMQCLIClient({
     apiKey: flags["api-key"] || process.env.SENDMQ_API_KEY,
@@ -217,6 +229,26 @@ async function main() {
 
   const [cmd, sub, arg] = positionals;
   const asJson = Boolean(flags.json);
+
+  if (cmd === "listen") {
+    const target = resolveForwardTarget(parseTextFlag(flags["forward-to"], "forward-to"));
+    const secret = parseTextFlag(flags.secret, "secret") ?? newListenSecret();
+    const eventTypes = (parseTextFlag(flags["event-type"], "event-type") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    const client = makeClient(flags);
+    const stop = new AbortController();
+    for (const name of ["SIGINT", "SIGTERM"]) process.once(name, () => stop.abort());
+    console.error(`Forwarding new webhook events to ${target}\nSigning secret for this session: ${secret}\nPress Ctrl+C to stop.`);
+    await listen(client, {
+      target,
+      secret,
+      eventTypes,
+      signal: stop.signal,
+      onEvent: (event) =>
+        console.log(asJson ? JSON.stringify(event) : `${event.event_type}\t${event.id}\t${event.status ?? `failed: ${event.error}`}\t${event.duration_ms}ms`),
+      onError: (err) => console.error(`Retrying: ${err.message}`),
+    });
+    return;
+  }
 
   if (cmd === "init") {
     const format = flags.format === "json" ? "json" : "yaml";
@@ -303,6 +335,10 @@ async function main() {
       const payload = { url: flags.url };
       if (flags.method) payload.method = String(flags.method).toUpperCase();
       if (flags.queue) payload.queue = flags.queue;
+      const orderingKey = parseTextFlag(flags["ordering-key"], "ordering-key");
+      if (orderingKey) payload.ordering_key = orderingKey;
+      const parentJobID = parseTextFlag(flags["parent-job-id"], "parent-job-id");
+      if (parentJobID) payload.parent_job_id = parentJobID;
       if (flags.tag.length) payload.tags = flags.tag;
       const metadata = parseJSONFlag(flags.metadata, "metadata");
       if (metadata !== undefined) {
@@ -424,6 +460,12 @@ async function main() {
         url: flags.url,
       };
       if (flags.timezone) payload.timezone = flags.timezone;
+      if (flags["overlap-policy"] !== undefined) {
+        if (!["allow", "skip", "queue"].includes(flags["overlap-policy"])) {
+          throw new Error("--overlap-policy must be allow, skip, or queue");
+        }
+        payload.overlap_policy = flags["overlap-policy"];
+      }
       if (flags.method) payload.method = String(flags.method).toUpperCase();
       if (flags.status) payload.status = flags.status;
       const headers = parseHeaders(flags.header);

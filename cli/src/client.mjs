@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
 export class SendMQAPIError extends Error {
   constructor(status, response, method, path) {
     const errObj = response && typeof response === "object" ? response.error : null;
@@ -26,7 +30,7 @@ export class SendMQCLIClient {
     const headers = {
       Authorization: `Bearer ${this.apiKey}`,
       Accept: "application/json",
-      "User-Agent": "@sendmq/cli/0.2.0",
+      "User-Agent": `@sendmq/cli/${version}`,
     };
     if (body !== undefined || rawJSON !== undefined) {
       headers["Content-Type"] = "application/json";
@@ -139,6 +143,16 @@ export class SendMQCLIClient {
   }
 
   // Webhooks
+  listWebhookEvents({ limit, before } = {}) {
+    const query = new URLSearchParams();
+    if (limit) query.set("limit", String(limit));
+    if (before) query.set("before", before);
+    return this.request(query.size ? `/v1/webhook-events?${query}` : "/v1/webhook-events");
+  }
+  /** Returns the payload exactly as published, so a local signature covers the same bytes. */
+  getWebhookEventPayload(id) {
+    return this.request(`/v1/webhook-events/${encodeURIComponent(id)}/payload`, { rawResponse: true });
+  }
   previewIngress(source, rawJSON) {
     return this.request(`/v1/webhook-ingress/${encodeURIComponent(source)}/preview`, { method: "POST", rawJSON, rawResponse: true });
   }

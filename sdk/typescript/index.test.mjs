@@ -80,6 +80,23 @@ test("SDK sends candidate preview and retry preset requests to their scoped rout
   ]);
 });
 
+test("SDK sends ordering, parent job, and overlap fields", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push({ url: new URL(url), ...options });
+    return Response.json({ id: "job_test", jobs: [] });
+  });
+  const client = new SendMQ({ apiKey: "test-key" });
+  const job = { url: "https://example.test/tasks", ordering_key: "customer-42", parent_job_id: "job_parent" };
+  const schedule = { url: job.url, schedule_type: "cron", expression: "rate(1 hour)", overlap_policy: "skip" };
+  await client.jobs.create(job);
+  await client.schedules.create(schedule);
+  await client.jobs.list({ parent_job_id: "job_parent" });
+  assert.deepEqual(JSON.parse(requests[0].body), job);
+  assert.deepEqual(JSON.parse(requests[1].body), schedule);
+  assert.equal(requests[2].url.searchParams.get("parent_job_id"), "job_parent");
+});
+
 test("SDK requests disable redirects and enforce a deadline", async (t) => {
   const fetchMock = t.mock.method(globalThis, "fetch", async (_url, options) => {
     assert.equal(options.redirect, "error");
