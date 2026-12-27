@@ -14,9 +14,9 @@ type AgentAction = { agent_run_id: string; ticket_id: string };
 export type JobStatus = "pending" | "processing" | "retrying" | "succeeded" | "failed" | "canceled" | "expired";
 export type JobType = "http_job" | "webhook_delivery" | "eventbridge_delivery" | "workflow_start";
 
-export type CreateJobInput = RequestTarget & { queue?: string; priority?: "normal" | "high"; tags?: string[]; metadata?: Record<string, string>; delay_seconds?: number } & (
-  | { agent_action?: never; run_at?: never }
-  | { agent_action: AgentAction; run_at: string }
+export type CreateJobInput = RequestTarget & { queue?: string; priority?: "normal" | "high"; tags?: string[]; metadata?: Record<string, string>; delay_seconds?: number; parent_job_id?: string } & (
+  | { agent_action?: never; run_at?: never; ordering_key?: string }
+  | { agent_action: AgentAction; run_at: string; ordering_key?: never }
 );
 
 export type CreateJobResult = {
@@ -46,6 +46,9 @@ export type Job = {
   max_attempts: number;
   delivery_id: string;
   last_error?: string;
+  waiting_reason?: "destination_paused" | "destination_rate_limit" | "destination_parallelism_limit" | "destination_circuit_open" | "queue_paused" | "ordering_key" | "parent_job";
+  ordering_key?: string;
+  parent_job_id?: string;
   agent_action?: AgentAction & {
     outcome?: "sent" | "skipped";
     reason?: "customer_replied" | "ticket_closed" | "no_longer_needed";
@@ -60,6 +63,7 @@ export type JobListFilters = {
   status?: JobStatus;
   type?: JobType;
   queue?: string;
+  parent_job_id?: string;
   agent_actions?: boolean;
   agent_run_id?: string;
   ticket_id?: string;
@@ -83,11 +87,14 @@ export type JobAttempt = {
   response_excerpt?: string;
 };
 
+export type OverlapPolicy = "allow" | "skip" | "queue";
+
 export type CreateScheduleInput = RequestTarget & {
   schedule_type: "one_time" | "cron";
   expression: string;
   timezone?: string;
   status?: "active" | "paused";
+  overlap_policy?: OverlapPolicy;
   max_lateness_seconds?: number;
 };
 
@@ -102,6 +109,7 @@ export type Schedule = {
   status: "active" | "paused" | "canceled";
   sync_status: "pending_sync" | "synced" | "pending_delete" | "deleted" | "sync_error";
   sync_error?: string;
+  overlap_policy?: OverlapPolicy;
   max_lateness_seconds?: number;
   created_at: string;
   updated_at: string;
@@ -150,7 +158,7 @@ export type WorkflowStep = StepBase & (
   | { type: "http"; url: string; max_attempts?: number }
   | { type: "aws_lambda"; function_arn: string; max_attempts?: number }
   | { type: "sleep"; sleep_seconds: number }
-  | { type: "wait_for_event"; wait_timeout_seconds?: number }
+  | { type: "wait_for_event" | "approval"; wait_timeout_seconds?: number }
 );
 
 export type WorkflowDefinition = {

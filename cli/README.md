@@ -49,7 +49,18 @@ Grant only the scopes your workflow needs:
 | `schedules create`, `schedules delete`, `schedules run-once` | `schedules:write` |
 | `webhooks endpoints list`, `diff` (endpoints) | `webhooks:read` |
 | `webhooks deliver`, `webhooks endpoints create/delete/test` | `webhooks:write` |
+| `listen` | `webhooks:read` and `webhooks:payload-read` explicitly granted |
 | `apply` | Read and write scopes for the resources in the plan. A dry run requires the read scopes. |
+
+## Receive webhooks on your computer
+
+```bash
+npx @sendmq/cli listen --forward-to localhost:3000/webhooks --event-type invoice.paid
+```
+
+`listen` checks for new workspace events about every two seconds and forwards each one once to a local address. It prints a signing secret for the session. Set it in your local app, or pass your own with `--secret`. Forwarding does not change the original deliveries or use your quota. Failed local requests are reported and not retried. Events of webhook applications are included. Stop with Ctrl+C.
+
+The key needs `webhooks:payload-read` because event payloads can contain customer data. Use a key for a test workspace.
 
 ## Declarative configuration
 
@@ -102,7 +113,11 @@ npx @sendmq/cli jobs create --url https://receiver.example/jobs --tag payments -
 npx @sendmq/cli jobs attempts job_123 --json
 npx @sendmq/cli jobs retry job_123 --json
 
-# Manage schedules
+# Deliver jobs that share a key in order, or wait for a parent job
+npx @sendmq/cli jobs create --url https://api.example.com/hooks/invoice --ordering-key customer-42 --json
+npx @sendmq/cli jobs create --url https://api.example.com/hooks/report --parent-job-id job_123 --json
+
+# Manage schedules. --overlap-policy accepts allow, skip, or queue
 npx @sendmq/cli schedules list --json
 npx @sendmq/cli schedules create \
   --url https://api.example.com/jobs/nightly \
